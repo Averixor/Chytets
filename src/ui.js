@@ -62,7 +62,7 @@ export async function readDocument(file){
  if(ext==='pdf'){
   const pdf=await import('./pdf/pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf/pdf.worker.min.mjs',import.meta.url).href;
   const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:false,cMapUrl:new URL('./pdf/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./pdf/standard_fonts/',import.meta.url).href,wasmUrl:new URL('./pdf/wasm/',import.meta.url).href,enableXfa:false});
-  const d=await task.promise;try{for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),c=await p.getTextContent();text+=c.items.map(x=>x.str!==undefined?x.str+(x.hasEOL?'\n':' '):'').join('')+'\n\n';p.cleanup();}}finally{await d.destroy();}
+  const d=await task.promise;try{for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),c=await p.getTextContent();text+=c.items.map(x=>x.str!==undefined?x.str+(x.hasEOL?'\n':' '):'').join('')+'\n\n';p.cleanup();}}finally{await task.destroy();}
  }else if(['html','htm'].includes(ext)){
   const template=document.createElement('template');template.innerHTML=await file.text();template.content.querySelectorAll('script,style,nav,aside,footer,noscript,iframe,object,[hidden]').forEach(el=>el.remove());template.content.querySelectorAll('p,h1,h2,h3,h4,li,br,div,td').forEach(el=>el.append('\n'));text=template.content.textContent;
  }else if(['txt','md','markdown'].includes(ext))text=await file.text();else throw Error('Unsupported file format: '+ext);
