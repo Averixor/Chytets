@@ -1,0 +1,25 @@
+# Build output and installed dependencies
+/node_modules/
+/dist/
+/assets/model/
+/optional/
+/upstream/
+/reports/
+/samples/
+/coverage/
+*.zip
+*.onnx
+*.onnx.part
+*.ckpt
+# Local secrets, editor/OS files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
