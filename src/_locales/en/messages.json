@@ -1,0 +1,29 @@
+{
+  "appName": {
+    "message": "Chytets"
+  },
+  "appDescription": {
+    "message": "Local neural text-to-speech"
+  },
+  "readSelection": {
+    "message": "Read selection"
+  },
+  "readArticle": {
+    "message": "Read article"
+  },
+  "readPage": {
+    "message": "Read page"
+  },
+  "readFrom": {
+    "message": "Read from here"
+  },
+  "playPause": {
+    "message": "Pause / resume"
+  },
+  "stop": {
+    "message": "Stop"
+  },
+  "settings": {
+    "message": "Settings"
+  }
+}

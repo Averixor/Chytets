@@ -1,0 +1,39 @@
+{
+  "name": "chytets",
+  "version": "1.1.0",
+  "description": "Offline neural TTS Chrome extension, Piper / ONNX WASM",
+  "scripts": {
+    "dev": "node build.mjs",
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "node test/lint.mjs",
+    "test": "node --test test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs",
+    "test:integration": "node test/integration.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "test:performance": "node test/performance.mjs",
+    "ci": "npm run typecheck && npm run lint && npm run build && npm test && npm run test:integration && npm run test:performance && npm run test:e2e",
+    "package": "node package.mjs",
+    "models:fetch": "node test/fetch-optional.mjs",
+    "verify:dist": "node test/verify-dist.mjs",
+    "test:voices": "node test/voices.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "espeak-ng": "1.0.2",
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "5.6.205"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "archiver": "8.0.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "fake-indexeddb": "6.2.9",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}

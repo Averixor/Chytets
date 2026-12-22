@@ -1,0 +1,29 @@
+{
+  "appName": {
+    "message": "Читець"
+  },
+  "appDescription": {
+    "message": "Локальная нейросетевая озвучка текста"
+  },
+  "readSelection": {
+    "message": "Читать выделение"
+  },
+  "readArticle": {
+    "message": "Читать статью"
+  },
+  "readPage": {
+    "message": "Читать страницу"
+  },
+  "readFrom": {
+    "message": "Читать отсюда"
+  },
+  "playPause": {
+    "message": "Пауза / продолжить"
+  },
+  "stop": {
+    "message": "Остановить"
+  },
+  "settings": {
+    "message": "Настройки"
+  }
+}

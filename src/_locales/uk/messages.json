@@ -1,0 +1,29 @@
+{
+  "appName": {
+    "message": "Читець"
+  },
+  "appDescription": {
+    "message": "Локальна нейромережева озвучка тексту"
+  },
+  "readSelection": {
+    "message": "Читати виділене"
+  },
+  "readArticle": {
+    "message": "Читати статтю"
+  },
+  "readPage": {
+    "message": "Читати сторінку"
+  },
+  "readFrom": {
+    "message": "Читати звідси"
+  },
+  "playPause": {
+    "message": "Пауза / продовжити"
+  },
+  "stop": {
+    "message": "Зупинити"
+  },
+  "settings": {
+    "message": "Налаштування"
+  }
+}
