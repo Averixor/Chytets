@@ -1,3 +1,10 @@
+# 1.1.2 — Voice installer consent and coverage
+- Request optional Chrome download permissions synchronously from the final click in a non-blocking confirmation dialog.
+- Global recommended installation and a minimum-byte plan for two distinct female and male voices in every supported language, independent of presentation filters.
+- Display progress and localized permission errors near the download controls; retain installed voices and cancellable validation.
+- Play bundled previews from a click without waiting for the background stop request.
+- No changes to neural models, network origins, offline synthesis or manual-only policy.
+
 # 1.1.1 — AI answer extraction
 - Separate DOM adapters for ChatGPT, Claude, Gemini, Grok, Google Search AI Mode, DeepSeek, Meta AI and Kimi.
 - Read the latest visible answer, not the prompt, thinking-only fragments or chat controls; no page-wide fallback in AI mode.
