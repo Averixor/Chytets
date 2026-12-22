@@ -7,10 +7,24 @@ import {sha256,checked,importModel,storeModel,deleteModel,getModel,installedCata
 import 'fake-indexeddb/auto';
 const cfg=JSON.parse(readFileSync('dist/model/uk/voice.json'));
 test('Unicode text model mapping and speaker IDs',()=>{assert.equal(validateConfig(cfg).num_speakers,3);const r=tokenIds(cfg,"ї й ґ є і п'ять");assert.deepEqual(r.skipped,[]);assert.equal(r.ids[0],1);assert.equal(r.ids.at(-1),2);assert.ok(r.ids.includes(24));assert.throws(()=>tokenIds(cfg,'🦊'));assert.throws(()=>validateConfig({...cfg,phoneme_type:'fake'}));assert.throws(()=>validateConfig({...cfg,speaker_id_map:{bad:9}}));});
-test('language detection with fallback and mixed sentences',()=>{assert.equal(detect('Здравствуйте! Всё отлично.'),'ru');assert.equal(detect('Привіт! Це Україна.'),'uk');assert.equal(detect('Hello, world.'),'en');assert.equal(detect('Мама','ru'),'ru');});
+test('language detection with fallback and mixed sentences',()=>{assert.equal(detect('Здравствуйте! Всё отлично.'),'ru');assert.equal(detect('Привіт! Це Україна.'),'uk');assert.equal(detect('Hello, world.'),'en');assert.equal(detect('Мама','ru'),'ru');assert.equal(detect('для','ru'),'ru');assert.equal(detect('для','uk'),'uk');});
 test('segmentation preserves exact offsets and paragraph order',()=>{const text='  Добрий день!  Це тест.\r\n\r\nHello world. '+('longword '.repeat(200));const list=segmentText(text);assert.ok(list.length>3);for(const s of list){assert.equal(text.slice(s.start,s.end),s.text);assert.ok(s.text.length<=240);}assert.equal(list[0].paragraph,0);assert.equal(list[2].paragraph,1);});
 test('no hard total-text limit, segments <=240',()=>{const text=('Звичайне речення. Another sentence.\n').repeat(3000);const s=segmentText(text);assert.ok(s.length>5000);assert.ok(s.every(x=>x.text.length<=240));});
-test('text model number expansion, apostrophe, Unicode',()=>{assert.equal(ukrainianNumber('42'),'сорок два');assert.equal(ukrainianNumber('2001'),'дві тисячі один');const t=normalize('Її 15% у Києві, п’ять. 42 ₴',cfg);assert.ok(t.includes('п’ятнадцять відсотків'));assert.ok(t.includes("п'ять"));assert.ok(!/\d/.test(t));});
+test('text model number expansion, apostrophe, Unicode',()=>{assert.equal(ukrainianNumber('42'),'сорок два');assert.equal(ukrainianNumber('2001'),'дві тисячі один');assert.equal(ukrainianNumber('21',true),'двадцять одна');const t=normalize('Її 15% у Києві, п’ять. 42 ₴',cfg);assert.ok(t.includes("п'ятнадцять відсотків"));assert.ok(t.includes("п'ять"));assert.ok(t.includes('сорок дві гривні'));assert.ok(!/\d/.test(t));});
+test('Ukrainian time, percent, hryvnia, URL and text-model apostrophe agreement',()=>{
+ for(const [input,expected] of [
+  ['01:05',"одна година п'ять хвилин"],['1:05',"одна година п'ять хвилин"],['1:01',"одна година одна хвилина"],
+  ['02:01',"дві години одна хвилина"],['22:02',"двадцять дві години дві хвилини"],['14:00',"чотирнадцять годин"],['00:00',"нуль годин"],
+  ['1%',"один відсоток"],['2%',"два відсотки"],['22%',"двадцять два відсотки"],['5%',"п'ять відсотків"],['11 %',"одинадцять відсотків"],['1,5%',"один кома п'ять відсотка"],['1.5%',"один кома п'ять відсотка"],
+  ['1 ₴',"одна гривня"],['2₴',"дві гривні"],['5 грн',"п'ять гривень"],['21 грн',"двадцять одна гривня"],
+  ['42 ₴',"сорок дві гривні"],['₴42',"сорок дві гривні"],['2,5 ₴',"два кома п'ять гривні"],['₴12.50',"дванадцять кома п'ять нуль гривні"],
+ ])assert.equal(normalize(input,cfg),expected,input);
+ assert.deepEqual(tokenIds(cfg,normalize('5 9 15 50 90',cfg)).skipped,[]);
+ const url=normalize('https://example.com/a_b-c',cfg);
+ assert.ok(url.includes('крапка'));assert.ok(url.includes('слеш'));assert.ok(url.includes('підкреслення'));assert.ok(url.includes('дефіс'));
+ assert.equal((url.match(/крапка/g)||[]).length,1);
+ assert.ok(!/\s{2,}/.test(normalize('https://a.ua/',cfg)));
+});
 test('typed protocol rejects invalid commands and parameters',()=>{assert.ok(validateMessage(message('bg','START',{text:'test'}),'bg'));assert.ok(!validateMessage({v:0,to:'bg',cmd:'START',requestId:'x',data:{}},'bg'));assert.ok(!validateMessage({v:1,to:'bg',cmd:'BAD',requestId:'x',data:{}},'bg'));assert.equal(settings({speed:99,volume:-1,lang:'x',color:'bad'}).speed,3);assert.equal(settings({volume:-1}).volume,0);});
 test('PCM WAV headers and resample',()=>{const h=new DataView(wavHeader(22050,100).buffer);assert.equal(h.getUint32(24,true),22050);assert.equal(h.getUint32(40,true),200);assert.equal(h.getUint16(34,true),16);assert.equal(resample(new Float32Array([0,1,0,-1]),22050,44100).length,8);assert.throws(()=>pcm16(new Float32Array([NaN])));});
 test('model graph contract',()=>{assert.throws(()=>validateSession({inputNames:['wrong'],outputNames:['out']},cfg));assert.doesNotThrow(()=>validateSession({inputNames:['input','input_lengths','scales','sid'],outputNames:['output']},cfg));});

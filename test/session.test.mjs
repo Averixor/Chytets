@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {message,defaults} from '../dist/core.js';
 // Simulated Chrome runtime/audio for deterministic state/queue race tests. No claim of browser playback.
-let listen,events=[],calls=[],lastAudio;
+let listen,events=[],calls=[],workers=[],lastAudio;
 class FakeAudio{
  constructor(){this.volume=1;this.currentTime=0;this.duration=1;this.paused=true;lastAudio=this;}
  play(){this.paused=false;return Promise.resolve();}
@@ -10,7 +10,7 @@ class FakeAudio{
  removeAttribute(){this.src='';}
 }
 class FakeWorker{
- constructor(){this.closed=false;}
+ constructor(){this.closed=false;this.worker=true;workers.push(this);}
  postMessage(m){calls.push(m);setTimeout(()=>{if(!this.closed){const pcm=new Float32Array(22050).fill(.15);this.onmessage({data:{job:m.job,ok:true,pcm,rate:22050,ms:7,loadMs:2,rtf:.007,peak:.15,skipped:[]}});}},25);}
  terminate(){this.closed=true;}
 }
@@ -29,3 +29,25 @@ test('offscreen state machine: start, pause, resume, seek, voice change, stop, s
  assert.ok(events.some(e=>e.cmd==='CHECKPOINT'&&e.data.clear));assert.ok(calls.length>=4);
 });
 test('completion and export retain temporary text, then clear on stop',async()=>{await command('START',{text:'Тест.',config:defaults});await wait(80);lastAudio.onended();assert.equal((await command('STATE')).state.status,'completed');assert.equal((await command('EXPORT')).text,'Тест.');await command('STOP');assert.equal((await command('EXPORT')).text,'');});
+test('seek keeps idle worker alive and terminates busy worker',async()=>{
+ workers=[];calls=[];
+ await command('START',{text:'Перше. Друге. Третє. Четверте.',config:{...defaults,lang:'uk'}});
+ // Wait until prefetch of the first 3 sentences finishes and worker becomes idle.
+ await wait(140);
+ const idleWorker=workers.at(-1);assert.ok(idleWorker);assert.equal(idleWorker.closed,false);
+ const countBeforeIdleSeek=workers.length;
+ await command('STEP',{dir:1});await wait(10);
+ assert.equal(idleWorker.closed,false);assert.equal(workers.length,countBeforeIdleSeek);
+ // Trigger seek while worker is actively synthesizing the next uncached sentence.
+ await wait(100);
+ await command('START',{text:'Один. Два. Три. Чотири. Пять.',config:{...defaults,lang:'uk'}});
+ await wait(5);
+ const busyWorker=workers.at(-1);assert.ok(busyWorker);assert.equal(busyWorker.closed,false);
+ await command('SEEK',{index:4});
+ assert.equal(busyWorker.closed,true);
+ assert.notEqual(workers.at(-1),busyWorker);
+ await wait(80);
+ const st=(await command('STATE')).state;
+ assert.equal(st.index,4);assert.equal(st.status,'playing');
+ await command('STOP');assert.equal(workers.at(-1).closed,true);
+});

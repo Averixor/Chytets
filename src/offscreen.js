@@ -11,7 +11,8 @@ function emit(){send('EVENT',{state:snapshot()});}
 function checkpoint(full=false){if(state.sessionId)send('CHECKPOINT',{...(full?{text}:{}),config,state:snapshot()});}
 function update(status,extra={}){Object.assign(state,{status},extra);emit();}
 function closeAudio(){audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);url=null;activeIndex=-1;voice=null;try{speechSynthesis.cancel();}catch{}}
-function cancel({clear=true}={}){epoch++;client?.close();client=null;busy=false;jobIndex=-1;closeAudio();if(clear)cache.clear();}
+// An idle worker keeps its loaded model; a busy one is terminated to abort inference.
+function cancel({clear=true,keepIdle=false}={}){epoch++;if(!keepIdle||busy){client?.close();client=null;}busy=false;jobIndex=-1;closeAudio();if(clear)cache.clear();}
 function finalize(status,error=null){cancel();paused=false;update(status,{error,elapsed:0,duration:0});if(status==='completed'){checkpoint();return;}text='';segments=[];send('CHECKPOINT',{clear:true,sessionId:state.sessionId});}
 function stop(){finalize('stopped');}
 function failure(e,token=epoch){if(token!==epoch)return;finalize('error',e?.message||String(e));}
@@ -48,7 +49,7 @@ function pump(){
  if(busy)return;
  let next=-1;for(let j=i;j<Math.min(segments.length,i+3);j++)if(!cache.has(j)){next=j;break;}
  if(next<0)return;
- client??=new SynthClient();busy=true;jobIndex=next;const token=epoch;
+ if(!client?.worker)client=new SynthClient();busy=true;jobIndex=next;const token=epoch;
  const lang=languageFor(segments[next].text,config),{id,speaker}=target(config,lang);
  client.synth(id,segments[next].text,speaker).then(r=>{
   if(token!==epoch)return;busy=false;jobIndex=-1;cache.set(next,{...r,id,speaker});state.metrics={ms:Math.round(r.ms),loadMs:Math.round(r.loadMs),rtf:+r.rtf.toFixed(3),peak:r.peak,skipped:r.skipped};prune();emit();pump();
@@ -63,7 +64,7 @@ function begin(data){
 }
 function pause(){if(terminal()||paused)return;paused=true;audio.pause();try{speechSynthesis.pause();}catch{}update('paused');checkpoint();}
 function resume(){if(terminal()||!paused)return;paused=false;state.error=null;if(config.engine==='system'&&voice){speechSynthesis.resume();update('playing');}else if(activeIndex===state.index&&url){void playAudio(state.index,audio.currentTime);}else pump();checkpoint();}
-function seek(index){if(terminal())return;pendingOffset=0;const i=Math.floor(clamp(index,0,segments.length-1,state.index));cancel({clear:false});setPosition(i);prune();update(paused?'paused':'buffering');if(!paused)pump();}
+function seek(index){if(terminal())return;pendingOffset=0;const i=Math.floor(clamp(index,0,segments.length-1,state.index));cancel({clear:false,keepIdle:true});setPosition(i);prune();update(paused?'paused':'buffering');if(!paused)pump();}
 function paragraph(dir){if(terminal())return;const p=segments[state.index].paragraph+dir;let i=segments.findIndex(s=>s.paragraph===p);if(i<0)i=dir<0?0:segments.length-1;seek(i);}
 function change(next){
  const old=config;config=settings({...config,...next});configureAudio();
