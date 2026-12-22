@@ -4,8 +4,6 @@
 /assets/model/
 /optional/
 /upstream/
-/reports/
-/samples/
 /coverage/
 *.zip
 *.onnx

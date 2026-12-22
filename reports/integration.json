@@ -1,0 +1,67 @@
+{
+  "host": "Intel(R) Core(TM) i7-3770 CPU @ 3.40GHz",
+  "node": "v26.15.0",
+  "network": "Node worker fetch rejects every non-file URL",
+  "results": [
+    {
+      "name": "uk-lada",
+      "text": "Доброго дня! Це локальна нейромережева озвучка. Україна, Київ, ґанок, їжак і п'ятнадцять відсотків.",
+      "provider": "Node WebAssembly worker",
+      "rate": 22050,
+      "duration": 6.757006802721088,
+      "peak": 0.4516454339027405,
+      "ms": 2498.4574,
+      "loadMs": 3409.3119,
+      "rtf": 0.36975801163820876,
+      "skipped": []
+    },
+    {
+      "name": "uk-mykyta",
+      "text": "Доброго дня! Це локальна нейромережева озвучка. Україна, Київ, ґанок, їжак і п'ятнадцять відсотків.",
+      "provider": "Node WebAssembly worker",
+      "rate": 22050,
+      "duration": 8.753922902494331,
+      "peak": 0.212571382522583,
+      "ms": 2882.3117,
+      "loadMs": 0,
+      "rtf": 0.32925943398230273,
+      "skipped": []
+    },
+    {
+      "name": "uk-tetiana",
+      "text": "Доброго дня! Це локальна нейромережева озвучка. Україна, Київ, ґанок, їжак і п'ятнадцять відсотків.",
+      "provider": "Node WebAssembly worker",
+      "rate": 22050,
+      "duration": 8.335963718820862,
+      "peak": 0.24657197296619415,
+      "ms": 2620.4673000000003,
+      "loadMs": 0,
+      "rtf": 0.31435685043632483,
+      "skipped": []
+    },
+    {
+      "name": "ru-dmitri",
+      "text": "Здравствуйте! Это проверка русской речи. Всё работает без интернета. Температура 25 градусов.",
+      "provider": "Node WebAssembly worker",
+      "rate": 22050,
+      "duration": 5.584399092970521,
+      "peak": 0.6569460034370422,
+      "ms": 2962.0465000000004,
+      "loadMs": 2310.939400000001,
+      "rtf": 0.5304145442843686,
+      "skipped": []
+    },
+    {
+      "name": "en-ljspeech",
+      "text": "Hello! This is local neural speech. The system is offline. Today is December 22, 2026.",
+      "provider": "Node WebAssembly worker",
+      "rate": 22050,
+      "duration": 7.511655328798186,
+      "peak": 0.6266053318977356,
+      "ms": 3511.8947000000007,
+      "loadMs": 4520.364799999999,
+      "rtf": 0.4675260706566365,
+      "skipped": []
+    }
+  ]
+}

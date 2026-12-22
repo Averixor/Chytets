@@ -1,0 +1,38 @@
+[
+  {
+    "name": "clean MV3 service worker installed",
+    "status": "PASS"
+  },
+  {
+    "name": "new local PCM plays after network blocked",
+    "status": "PASS"
+  },
+  {
+    "name": "pause / 35s / resume",
+    "status": "PASS"
+  },
+  {
+    "name": "stop",
+    "status": "PASS"
+  },
+  {
+    "name": "ru speech",
+    "status": "PASS"
+  },
+  {
+    "name": "en speech",
+    "status": "PASS"
+  },
+  {
+    "name": "WAV export generated",
+    "status": "PASS"
+  },
+  {
+    "name": "models catalogue",
+    "status": "PASS"
+  },
+  {
+    "name": "popup no uncaught errors",
+    "status": "PASS"
+  }
+]

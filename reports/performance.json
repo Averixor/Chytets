@@ -1,0 +1,26 @@
+[
+  {
+    "size": 1000,
+    "segments": 61,
+    "ms": 22.347699999999975,
+    "scope": "Segmentation only; full audio not generated"
+  },
+  {
+    "size": 10000,
+    "segments": 607,
+    "ms": 9.706099999999992,
+    "scope": "Segmentation only; full audio not generated"
+  },
+  {
+    "size": 100000,
+    "segments": 6061,
+    "ms": 85.42869999999999,
+    "scope": "Segmentation only; full audio not generated"
+  },
+  {
+    "size": 1000000,
+    "segments": 60607,
+    "ms": 802.5379,
+    "scope": "Segmentation only; full audio not generated"
+  }
+]
