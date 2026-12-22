@@ -1,3 +1,4 @@
+import {readError} from './read-errors.js';
 import {message,settings,defaults} from './core.js';
 import {installedCatalog} from './models.js';
 const translations={
@@ -13,7 +14,7 @@ export let config=settings({}),dict=translations.uk,models=[];
 export const t=k=>dict[k]??k;
 export const languages={uk:'Українська',ru:'Русский',en:'English'};
 export const examples={uk:"Добрий день! Це локальний нейромережевий голос. Україна, Київ, ґанок, п'ятнадцять відсотків.",ru:'Здравствуйте! Это локальный нейросетевой голос. Всё работает без интернета.',en:'Hello! This is a local neural voice. It works without an internet connection.'};
-export async function send(cmd,data={}){const r=await chrome.runtime.sendMessage(message('bg',cmd,data));if(!r?.ok)throw Error(r?.error||'Command failed');return r;}
+export async function send(cmd,data={}){const r=await chrome.runtime.sendMessage(message('bg',cmd,data));if(!r?.ok)throw Error(readError(r?.error,document.documentElement.lang));return r;}
 export function localize(){
  const lang=config.ui==='auto'?(navigator.language.startsWith('uk')?'uk':navigator.language.startsWith('ru')?'ru':'en'):config.ui;dict=translations[lang];document.documentElement.lang=lang;
  document.documentElement.dataset.theme=config.theme;for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=t(e.dataset.i18n);for(const e of document.querySelectorAll('[data-title]')){e.title=t(e.dataset.title);e.setAttribute('aria-label',t(e.dataset.title));}for(const e of document.querySelectorAll('[data-placeholder]'))e.placeholder=t(e.dataset.placeholder);

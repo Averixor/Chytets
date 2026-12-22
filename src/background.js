@@ -77,15 +77,16 @@ async function controls(cmd,data={}){
 }
 async function inject(tabId){await chrome.scripting.executeScript({target:{tabId},files:['readability/Readability.js','content.js']});}
 async function readTab(tabId,mode,selectionText){
- if(!Number.isInteger(tabId))throw Error('No active tab');
+ if(!Number.isInteger(tabId))throw Error('READ_NO_TAB');
  const config=await app();let result;
  try{await inject(tabId);result=await chrome.tabs.sendMessage(tabId,{v:1,action:'EXTRACT',mode,config});}
- catch(e){if(selectionText&&mode==='selection')result={text:selectionText};else throw Error('Page cannot be accessed. Paste text or import a file in the extension instead.');}
- if(!result?.text?.trim())throw Error(result?.error||'No readable text found');
+ catch(e){if(selectionText&&mode==='selection')result={text:selectionText};else throw Error('READ_PAGE_BLOCKED');}
+ if(!result?.text?.trim()&&selectionText&&mode==='selection')result={text:selectionText,index:0};
+ if(!result?.text?.trim())throw Error(result?.error||'READ_NO_TEXT');
  return start(result.text,config,tabId,result.index||0);
 }
 async function start(text,config,tabId=null,index=0){
- if(typeof text!=='string'||!text.trim())throw Error('No readable text');
+ if(typeof text!=='string'||!text.trim())throw Error('READ_NO_TEXT');
  const sessionId=crypto.randomUUID(),prior=await gate();
  if(prior?.tabId!=null&&prior.tabId!==tabId)resetTab(prior.tabId);
  await chrome.storage.session.remove('manualSession');await checkpointChain;
@@ -128,7 +129,7 @@ async function handle(m,s){
   const g=await gate();if(!g||typeof d.sessionId!=='string'||d.sessionId!==g.sessionId)throw Error('No active reading in this player');
   if(!['TOGGLE','PAUSE','RESUME','STOP','STEP','PARAGRAPH','SEEK','CONFIG','OPEN_OPTIONS','OPEN_EXPORT'].includes(m.cmd))throw Error('Command not allowed from content');
  }
- if(m.cmd==='SHOW'){const current=await state();if(!current.state?.sessionId||terminal(current.state))throw Error('Start reading first');const tab=await activeTab();if(!tab?.id)throw Error('No active tab');await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{v:1,action:'DISPLAY',state:current.state,config:await app(),models:await installedCatalog(),explicit:true});return current;}
+ if(m.cmd==='SHOW'){const current=await state();if(!current.state?.sessionId||terminal(current.state))throw Error('Start reading first');const tab=await activeTab();if(!tab?.id)throw Error('READ_NO_TAB');await inject(tab.id);await chrome.tabs.sendMessage(tab.id,{v:1,action:'DISPLAY',state:current.state,config:await app(),models:await installedCatalog(),explicit:true});return current;}
  if(m.cmd==='OPEN_OPTIONS'){await chrome.runtime.openOptionsPage();return {ok:true};}
  if(m.cmd==='OPEN_EXPORT'){await chrome.tabs.create({url:base+'export.html'});return {ok:true};}
  if(m.cmd==='CONFIG'&&!ui){const old=await app(),patch=settings(d.config);return controls('CONFIG',{config:{...old,speed:patch.speed,volume:patch.volume,mute:patch.mute,lang:patch.lang,voices:patch.voices,speakers:patch.speakers,fallback:patch.fallback}});}

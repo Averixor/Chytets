@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import {ZipArchive} from 'archiver';
 execFileSync(process.execPath,['build.mjs'],{stdio:'inherit'});
 execFileSync(process.execPath,['test/verify-dist.mjs'],{stdio:'inherit'});
-const filename='Chytets-1.1.0-full.zip',out=createWriteStream(filename),zip=new ZipArchive({zlib:{level:6}});
+const filename='Chytets-1.1.1-full.zip',out=createWriteStream(filename),zip=new ZipArchive({zlib:{level:6}});
 const done=new Promise((resolve,reject)=>{out.on('close',resolve);out.on('error',reject);zip.on('error',reject);});zip.pipe(out);
 for(const dir of ['src','dist','test','reports','samples','licenses','upstream','docs'])if(existsSync(dir))zip.directory(dir,dir);
 for(const f of ['package.json','package-lock.json','build.mjs','package.mjs','tsconfig.json','README.md','LICENSE','THIRD_PARTY_NOTICES.md','CHANGELOG.md'])if(existsSync(f))zip.file(f,{name:f});

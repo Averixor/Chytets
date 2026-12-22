@@ -1,11 +1,10 @@
 import {message,segmentText,settings} from './core.js';
 import {createContextGuard} from './context.js';
+import {hiddenSelector,blockSelector,collectBlocks,latestAnswer} from './extraction.js';
 if(!globalThis.__chytets){
  globalThis.__chytets=true;
  // Remove a leftover player DOM node from a previously unloaded isolated world.
  document.querySelectorAll('[data-chytets]').forEach(el=>el.remove());
- const hidden='script,style,noscript,button,input,textarea,select,nav,footer,aside,[role=navigation],[role=dialog],[aria-hidden=true],[hidden],.cookie-banner,.advertisement,.ad,.ads';
- const blockSelector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,td,th,dd,dt,figcaption';
  let refs=[],segments=[],config=settings({}),modelList=[],host,root,state=null,position,resizeHandler,compact=false,closed=true,highlightStyle,manualScroll=0,lastHighlight=-1,boundSession=null,hideTimer=null;
  const guard=createContextGuard(()=>globalThis.chrome,dispose);
  function dispose(){
@@ -20,41 +19,33 @@ if(!globalThis.__chytets){
   const r=await guard.call(api=>api.runtime.sendMessage(message('bg',cmd,{...data,sessionId:boundSession})));
   if(!r?.ok)throw Error(r?.error||'Command failed');return r;
  }
- const visible=el=>{if(!el||el.closest(hidden))return false;const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none'&&el.getClientRects().length>0;};
- function textNodes(el){
-  const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue?.length&&visible(n.parentElement)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT});
-  const a=[];let n;while((n=walk.nextNode()))a.push(n);return a;
- }
- function block(el){const nodes=textNodes(el);let text='',ranges=[];for(const node of nodes){const val=node.nodeValue;const start=text.length;text+=val;ranges.push({node,start,end:text.length});}const start=text.length-text.trimStart().length;return {el,text:text.trim(),ranges,start};}
- function collect(scope){
-  let nodes=[...scope.querySelectorAll(blockSelector)].filter(el=>visible(el)&&!el.querySelector(blockSelector));
-  if(scope.matches?.(blockSelector)&&visible(scope)&&!scope.querySelector(blockSelector))nodes.unshift(scope);
-  // Dynamic applications often use plain div containers rather than paragraphs.
-  const extra=[...scope.querySelectorAll('div,section,span')].filter(el=>visible(el)&&!el.closest(blockSelector)&&!el.querySelector(blockSelector)&&!el.querySelector('div,section,p')&&[...el.childNodes].some(n=>n.nodeType===3&&n.nodeValue.trim().length>15));
-  const parents=new Set();for(const el of extra){let p=el.parentElement;while(p&&p!==scope){parents.add(p);p=p.parentElement;}}nodes.push(...extra.filter(el=>!parents.has(el)));
-  nodes.sort((a,b)=>a===b?0:a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
-  if(!nodes.length&&visible(scope))nodes=[scope];
-  const seen=new Set(),out=[];for(const el of nodes){if(seen.has(el))continue;seen.add(el);const b=block(el);if(b.text)out.push(b);}
-  return out;
- }
+ const visible=el=>{if(!el||el.closest(hiddenSelector))return false;const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.visibility!=='collapse'&&s.display!=='none'&&(s.display==='contents'||el.getClientRects().length>0);};
+ const collect=scope=>collectBlocks(scope,visible);
  const normalize=s=>s.replace(/\s+/g,' ').trim();
- function answerElement(){const h=location.hostname;if(h==='chatgpt.com'||h.endsWith('.chatgpt.com'))return [...document.querySelectorAll('[data-message-author-role="assistant"]')].at(-1);if(h==='claude.ai')return [...document.querySelectorAll('[data-is-streaming], .font-claude-response')].filter(visible).at(-1);if(h==='gemini.google.com')return [...document.querySelectorAll('model-response')].at(-1);return null;}
  function build(blocks){
   let text='',offset=0;refs=[];for(const b of blocks){if(!b.text)continue;if(text){text+='\n\n';offset+=2;}refs.push({...b,offset,end:offset+b.text.length});text+=b.text;offset=text.length;}
   segments=segmentText(text);lastHighlight=-1;return text;
  }
  function selection(){const sel=getSelection();if(!sel?.rangeCount||!sel.toString().trim())return null;const range=sel.getRangeAt(0),text=sel.toString();refs=[];const walker=document.createTreeWalker(range.commonAncestorContainer.nodeType===3?range.commonAncestorContainer.parentElement:range.commonAncestorContainer,NodeFilter.SHOW_TEXT);let node,offset=0;while((node=walker.nextNode()))if(range.intersectsNode(node)){const v=node.nodeValue,start=node===range.startContainer?range.startOffset:0,end=node===range.endContainer?range.endOffset:v.length;if(end>start){const part=v.slice(start,end),at=text.indexOf(part,offset);if(at>=0){refs.push({el:node.parentElement,text:part,start,offset:at,end:at+part.length,ranges:[{node,start:0,end:v.length}]});offset=at+part.length;}}}segments=segmentText(text);return text;}
  function extract(mode){
-  if(mode==='selection'){const text=selection();if(!text)throw Error('No selection');return {text,index:0};}
+  if(mode==='selection'){const text=selection();if(!text)throw Error('READ_NO_SELECTION');return {text,index:0};}
   const selected=getSelection()?.anchorNode,anchor=selected?.nodeType===3?selected.parentElement:selected;
-  let scope=mode==='answer'?answerElement():mode==='article'||mode==='from'?document.querySelector('article, main, [role=main]')||document.body:document.body;
-  if(!scope)throw Error('No readable content');
-  let blocks=collect(scope);
+  let scope=mode==='article'||mode==='from'?document.querySelector('article, main, [role=main]')||document.body:document.body;
+  let blocks;
+  if(mode==='answer'){
+   const result=latestAnswer(document,location.hostname,visible,location);
+   if(result.error)throw Error(result.error);
+   scope=result.scope;blocks=result.blocks;
+  }else{
+   if(!scope)throw Error('READ_NO_TEXT');
+   blocks=collect(scope);
+   if(!blocks.length&&scope!==document.body&&document.body)blocks=collect(document.body);
+  }
   if(mode==='article'&&globalThis.Readability){
    try{const article=new Readability(document.cloneNode(true),{keepClasses:false}).parse();if(article?.textContent?.length>200){const p=document.createElement('template');p.innerHTML=article.content;const wanted=[...p.content.querySelectorAll(blockSelector)].filter(e=>!e.querySelector(blockSelector)).map(e=>normalize(e.textContent)).filter(Boolean);const all=collect(document.body),mapped=[];let last=-1;for(const t of wanted){const i=all.findIndex((b,i)=>i>last&&normalize(b.text)===t);if(i>=0){mapped.push(all[i]);last=i;}else mapped.push({el:null,text:t,ranges:[],start:0});}if(mapped.length)blocks=mapped;}}
    catch{}
   }
-  const text=build(blocks);let index=0;
+  const text=build(blocks);if(!text.trim())throw Error('READ_NO_TEXT');let index=0;
   if(mode==='from'&&anchor){let ref=refs.find(x=>x.el?.contains(anchor));if(!ref){const r=anchor.getBoundingClientRect?.();if(r)ref=refs.find(x=>x.el?.getBoundingClientRect().bottom>=r.top);}if(ref){let offset=ref.offset;const node=ref.ranges.find(x=>x.node===selected);if(node)offset+=Math.max(0,node.start+getSelection().anchorOffset-ref.start);const at=segments.findIndex(s=>s.end>offset);if(at>=0)index=at;}}
   return {text,index};
  }

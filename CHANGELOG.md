@@ -1,3 +1,10 @@
+# 1.1.1 — AI answer extraction
+- Separate DOM adapters for ChatGPT, Claude, Gemini, Grok, Google Search AI Mode, DeepSeek, Meta AI and Kimi.
+- Read the latest visible answer, not the prompt, thinking-only fragments or chat controls; no page-wide fallback in AI mode.
+- Preserve inline text ranges, nested lists and plain text; localize extraction errors in Ukrainian, Russian and English.
+- Regression tests for modern and legacy markup, ordinary search, empty conversations, and manual-only behavior.
+- No change to voice models, permissions or automatic reading policy. Live website acceptance is not yet verified.
+
 # 1.1.0 — Voices and quality
 - 15 distinct speaker identities across Ukrainian, Russian, English; 18 model/speaker variants.
 - Kokoro 82M q8 English and Russian offline inference with verified multi-file assets.

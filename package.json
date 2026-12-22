@@ -1,13 +1,13 @@
 {
   "name": "chytets",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Offline neural TTS Chrome extension, Piper / ONNX WASM",
   "scripts": {
     "dev": "node build.mjs",
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node test/lint.mjs",
-    "test": "node --test test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs",
+    "test": "node --test test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs",
     "test:integration": "node test/integration.mjs",
     "test:e2e": "node test/e2e.mjs",
     "test:performance": "node test/performance.mjs",
@@ -33,6 +33,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "fake-indexeddb": "6.2.9",
+    "linkedom": "0.18.12",
     "playwright": "1.66.1",
     "typescript": "7.1.2"
   }

@@ -11,7 +11,7 @@ const offSender={id:'test',url:base+'offscreen.html'};
 const log=[],storage={local:{config:{autoRead:true,shortcutsEnabled:true}},session:{reading:{text:'OLD',state:{sessionId:'old',status:'playing'}}}};
 const area=name=>({async get(keys){const values=storage[name];return Object.fromEntries((Array.isArray(keys)?keys:[keys]).filter(k=>k in values).map(k=>[k,structuredClone(values[k])]));},async set(obj){Object.assign(storage[name],structuredClone(obj));},async remove(keys){for(const k of Array.isArray(keys)?keys:[keys])delete storage[name][k];}});
 const event=()=>({listeners:[],addListener(f){this.listeners.push(f);}});
-let current={status:'idle',sessionId:null};let hasOffscreen=true;let reg=[{id:'chytets-ai'}];let commandEvents;
+let extractError;let current={status:'idle',sessionId:null};let hasOffscreen=true;let reg=[{id:'chytets-ai'}];let commandEvents;
 const mock={
  runtime:{id:'test',getURL:p=>base+p,onInstalled:event(),onMessage:event(),async getContexts(){return hasOffscreen?[{}]:[];},async sendMessage(m){
  log.push(m);if(m.to!=='off')return {ok:true};switch(m.cmd){case 'START':current={sessionId:m.data.sessionId,status:m.data.restore?'paused':'playing',tabId:m.data.tabId};break;case 'STOP':current={status:'stopped',sessionId:null};break;case 'PAUSE':current={...current,status:'paused'};break;case 'RESUME':case 'TOGGLE':current={...current,status:'playing'};break;}return {ok:true,state:current};}},
@@ -19,7 +19,7 @@ const mock={
  scripting:{async getRegisteredContentScripts(){return reg;},async unregisterContentScripts({ids}){log.push({unregistered:ids});reg=[];},async executeScript(){log.push({inject:true});}},
  offscreen:{async createDocument(){hasOffscreen=true;log.push({create:true});},async closeDocument(){hasOffscreen=false;log.push({close:true});}},
  contextMenus:{onClicked:event(),removeAll:fn=>fn(),create(){}},commands:{onCommand:event()},
- tabs:{onRemoved:event(),onUpdated:event(),async query(){return [{id:7}];},async sendMessage(tab,m){log.push({tab,m});if(m.action==='EXTRACT')return {text:'Hello, manual text.',index:0};return {ok:true};}},i18n:{getMessage:k=>k},
+ tabs:{onRemoved:event(),onUpdated:event(),async query(){return [{id:7}];},async sendMessage(tab,m){log.push({tab,m});if(m.action==='EXTRACT')return extractError?{error:extractError}:{text:'Hello, manual text.',index:0};return {ok:true};}},i18n:{getMessage:k=>k},
  action:{async setBadgeText(){},async setTitle(){}}
 };
 globalThis.chrome=mock;
@@ -80,6 +80,8 @@ test('production content script has no MutationObserver or registration path; no
  assert.doesNotMatch(src,/MutationObserver|automatic\s*:\s*true/);
  assert.doesNotMatch(readFileSync(new URL('../src/background.js',import.meta.url),'utf8'),/\.registerContentScripts\(/);
  const man=JSON.parse(readFileSync(new URL('../dist/manifest.json',import.meta.url),'utf8'));
- assert.equal(man.version,'1.1.0');assert.equal(man.content_scripts,undefined);assert.equal(man.commands['read-selection'].suggested_key,undefined);
- assert.equal(man.optional_host_permissions.some(s=>/claude|chatgpt|gemini/.test(s)),false);
+ assert.equal(man.version,'1.1.1');assert.equal(man.content_scripts,undefined);assert.equal(man.commands['read-selection'].suggested_key,undefined);
+ assert.equal(man.optional_host_permissions.some(s=>/claude|chatgpt|gemini|grok|deepseek|meta\.ai|kimi|google\.com/.test(s)),false);
 });
+
+test('failed AI extraction does not start playback or fall back to the page',async()=>{const n=starts().length;extractError='READ_AI_NOT_FOUND';try{const r=await deliver('READ',{mode:'answer'});assert.equal(r.ok,false);assert.equal(r.error,extractError);assert.equal(starts().length,n);}finally{extractError=undefined;}});
