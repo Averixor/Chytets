@@ -11,7 +11,7 @@ try{
  await browser.route(/^https?:\/\//,r=>r.abort());await p.locator('#text').fill('Добрий день! Це тест локального українського голосу. Наступне речення для перевірки паузи.');await p.locator('#read').click();
  await until(s=>s.status==='playing');pass('new local PCM plays after network blocked');
  await command('PAUSE');assert.equal((await command('STATE')).state.status,'paused');await p.waitForTimeout(35000);await command('RESUME');await until(s=>s.status==='playing');pass('pause / 35s / resume');
- await command('STOP');assert.equal((await command('STATE')).state.status,'stopped');pass('stop');
+ const stopped=await command('STOP');assert.equal(stopped.state.status,'stopped');const cleared=(await command('STATE')).state;assert.equal(cleared.status,'idle');assert.equal(cleared.sessionId,null);pass('stop');
  for(const [lang,text] of [['ru','Здравствуйте. Это проверка звука.'],['en','Hello. This is the English voice.']]){await command('START',{text,config:{lang}});await until(s=>s.status==='playing');await command('STOP');pass(lang+' speech');}
  await command('START',{text:'Текст для експорту. Друге речення.',config:{lang:'uk'}});await until(s=>s.status==='playing');const e=await browser.newPage();await e.goto('chrome-extension://'+id+'/export.html');await e.locator('#start').click();await e.locator('#download').waitFor();await e.waitForFunction(()=>!document.querySelector('#download').disabled,{timeout:120000});pass('WAV export generated');await e.close();
  const options=await browser.newPage();await options.goto('chrome-extension://'+id+'/options.html#models');await options.locator('#modelList .model-card').first().waitFor();assert.ok(await options.locator('.model-card').count()>=3);pass('models catalogue');

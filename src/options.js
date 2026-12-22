@@ -82,7 +82,16 @@ function renderModels(){
 }
 async function fillGeneral(){fillLang($('lang'));$('lang').value=config.lang;fillLang($('fallback'),false);$('fallback').value=config.fallback;fillLang($('ui'));$('ui').value=config.ui;fillVoices($('voice'),config.lang);$('engine').value=config.engine;
  $('systemRow').hidden=config.engine!=='system';if(config.engine==='system'){const r=await send('SYSTEM_VOICES');$('systemVoice').replaceChildren();opt($('systemVoice'),'',t('auto'));for(const v of r.voices.filter(x=>x.local||config.systemRemote))opt($('systemVoice'),v.id,v.name+(v.local?' · local':' · online'));$('systemVoice').value=config.systemVoice;}}
-function tab(id){if(id!=='models')sampleAudio?.pause();if(!['general','models','appearance','privacy'].includes(id))id='general';for(const x of ['general','models','appearance','privacy'])$(x).hidden=x!==id;for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===id);history.replaceState(null,'','#'+id);if(id==='models')renderModels();if(id==='privacy')navigator.storage.estimate().then(e=>$('storage').textContent='Storage: '+((e.usage||0)/1e6).toFixed(2)+' MB / '+((e.quota||0)/1e6).toFixed(0)+' MB');}
+async function renderStorage(){
+ try{
+  const {usage,quota}=await navigator.storage.estimate();
+  const lang=document.documentElement.lang;
+  const used=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format((usage||0)/1e6);
+  const limit=new Intl.NumberFormat(lang,{maximumFractionDigits:0}).format((quota||0)/1e6);
+  $('storage').textContent=`${t('storage')}: ${used} ${t('storageUnit')} / ${limit} ${t('storageUnit')}`;
+ }catch{ $('storage').textContent=`${t('storage')}: ${t('unavailable')}`; }
+}
+function tab(id){if(id!=='models')sampleAudio?.pause();if(!['general','models','appearance','privacy'].includes(id))id='general';for(const x of ['general','models','appearance','privacy'])$(x).hidden=x!==id;for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===id);history.replaceState(null,'','#'+id);if(id==='models')renderModels();if(id==='privacy')void renderStorage();}
 await act(async()=>{
  await init();
  confirmation=bindDownloadConfirmation({dialog:$('downloadDialog'),summary:$('downloadPlan'),accept:$('downloadAccept'),cancel:$('downloadDismiss'),permissions:chrome.permissions,install:installSet,onBusy:downloadStatus,onError:showInstallError,denied:()=>t('downloadDenied')});

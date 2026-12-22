@@ -9,7 +9,7 @@
     "lint": "node test/lint.mjs",
     "test": "node --test test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs test/voice-install.test.mjs",
     "test:integration": "node test/integration.mjs",
-    "test:e2e": "node test/e2e.mjs",
+    "test:e2e": "node --test test/answer-extraction.test.mjs && node test/e2e.mjs",
     "test:performance": "node test/performance.mjs",
     "ci": "npm run typecheck && npm run lint && npm run build && npm test && npm run test:integration && npm run test:performance && npm run test:e2e",
     "package": "node package.mjs",

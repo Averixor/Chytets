@@ -7,7 +7,7 @@
 | Claude | Роль ответа, `data-cds="AssistantMessage"`, `.font-claude-response` |
 | Gemini | `model-response`, `.model-response-text` |
 | Grok | Явная роль ответа, `data-response-markdown`, `.response-content-markdown`, старые левые bubbles |
-| Google Search AI Mode | Только /search в AI Mode (udm=50 или маркер data-aim), `.CKgc1d .mZJni` |
+| Google Search AI Mode и AI Overview | `/search`, `.CKgc1d .mZJni` в AI Mode, `data-subtree="aimc"` с `main-col`, `#m-x-content` для AI Overview |
 | DeepSeek | `.ds-message .ds-markdown`, исключая thinking |
 | Meta AI | Явная роль, `data-message-item`, исключая пользовательские сообщения |
 | Kimi | `.chat-content-item` / assistant, `.markdown`, исключая user и tool calls |

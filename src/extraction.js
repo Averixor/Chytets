@@ -5,7 +5,7 @@ export const blockSelector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,td,th,dd,dt,fi
 const containerSelector='div,section,article,main,[role=main]';
 const hostMatches=(host,domain)=>host===domain||host.endsWith('.'+domain);
 const explicit='[data-testid="assistant-message"],[data-message-author-role="assistant"],[data-message-role="assistant"],[data-turn="assistant"],[data-author="assistant"],[data-message-type="assistant"],[data-message-author="assistant"]';
-const user='[data-testid="user-message"],[data-message-author-role="user"],[data-message-role="user"],[data-author="user"],[data-turn="user"],[data-message-type="user"],[data-message-author="user"],[data-user-message],.chat-content-item-user,.user-content,.segment-user,user-query,.VndcI';
+const user='[data-testid="user-message"],[data-message-author-role="user"],[data-message-role="user"],[data-author="user"],[data-turn="user"],[data-message-type="user"],[data-message-author="user"],[data-user-message],[class~="group/user-message"],.chat-content-item-user,.user-content,.segment-user,user-query,.VndcI';
 const reasoning='.thinking-container,.ds-think-content,[class*="think-content"],[class*="thinking-content"],[data-testid="thinking-content"],[data-message-role="reasoning"],[data-markdown-text-tone="tertiary"],.toolcall-container,.tool-call-container';
 const grokContent='[data-response-markdown],.response-content-markdown';
 const platforms={
@@ -13,10 +13,10 @@ const platforms={
  claude:{turn:explicit+',[data-cds="AssistantMessage"],.font-claude-response',content:'[data-perf-reply-text],.font-claude-response'},
  gemini:{turn:explicit+',model-response,.model-response-text',content:'.model-response-text,message-content,.response-content .markdown'},
  grok:{turn:explicit+',.message-bubble.assistant,[data-message-bubble][aria-label="Grok" i],.message-bubble[aria-label="Grok" i],.message-bubble[role="article"][aria-label^="Grok" i]',content:grokContent},
- deepseek:{turn:explicit+',.ds-message:has(.ds-markdown)',content:'.ds-markdown',required:true},
- meta:{turn:explicit+',[data-message-item]:not([data-user-message]):not([data-message-type="user"])',content:'.markdown,[data-response-markdown]'},
+ deepseek:{turn:explicit+',.ds-message:has(.ds-markdown),.ds-assistant-message-main-content',content:'.ds-markdown',required:true},
+ meta:{turn:explicit+',[class~="group/assistant-message"],[data-message-item]:not([data-user-message]):not([data-message-type="user"])',content:'.markdown,[data-response-markdown]'},
  kimi:{turn:explicit+',.chat-content-item-assistant,.chat-content-item:not(.chat-content-item-user):has(.markdown)',content:'.markdown',required:true},
- google:{turn:'.CKgc1d',content:'.mZJni',required:true}
+ google:{turn:'.CKgc1d,[data-subtree="aimc"] [data-container-id="main-col"],#m-x-content',content:'.mZJni,[data-container-id="main-col"],#m-x-content',required:true}
 };
 export function aiPlatform(host){
  host=String(host||'').toLowerCase();
@@ -34,7 +34,7 @@ const outer=nodes=>nodes.filter(el=>!nodes.some(other=>other!==el&&other.contain
 export function assistantScopes(doc,host,visible,loc=doc.location){
  const platform=aiPlatform(host),rules=platforms[platform];
  if(!rules)return [];
- if(platform==='google'&&(loc?.pathname!=='/search'||(new URLSearchParams(loc.search).get('udm')!=='50'&&!doc.querySelector('[data-aim="1"] .CKgc1d .mZJni'))))return [];
+ if(platform==='google'&&(loc?.pathname!=='/search'||(new URLSearchParams(loc.search).get('udm')!=='50'&&!doc.querySelector('[data-aim="1"] .CKgc1d .mZJni,[data-subtree="aimc"] [data-container-id="main-col"],#m-x-content'))))return [];
  const allowed=el=>visible(el)&&!el.closest(user+','+reasoning);
  let candidates=[...doc.querySelectorAll(rules.turn)].filter(allowed);
  if(platform==='grok'){
@@ -42,6 +42,9 @@ export function assistantScopes(doc,host,visible,loc=doc.location){
   const legacy=[...doc.querySelectorAll('.message-bubble,[data-message-bubble]')].filter(el=>allowed(el)&&!el.closest('.items-end')&&!!el.closest('.items-start')&&!!(el.matches(grokContent)||el.querySelector(grokContent)));
   const matches=new Set([...candidates,...legacy]);
   candidates=[...doc.querySelectorAll(rules.turn+',.message-bubble,[data-message-bubble]')].filter(el=>matches.has(el));
+  if(!candidates.length&&doc.querySelector('.items-end .response-content-markdown')){
+   candidates=[...doc.querySelectorAll('.response-content-markdown')].filter(el=>allowed(el)&&!el.closest('.items-end'));
+  }
  }
  return outer(candidates).reverse().map(scope=>{
   const roots=outer([...(scope.matches(rules.content)?[scope]:[]),...scope.querySelectorAll(rules.content)].filter(allowed));
