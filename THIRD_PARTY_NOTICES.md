@@ -5,7 +5,7 @@ The extension code is GPL-3.0-or-later. This is a private development deliverabl
 - ONNX Runtime Web 1.31.1 (MIT): https://github.com/microsoft/onnxruntime/tree/v1.31.1. MIT license and upstream ThirdPartyNotices in licenses/.
 - eSpeak NG WASM wrapper npm espeak-ng 1.0.2 (GPL-3.0-or-later): https://github.com/ianmarmour/espeak-ng.js/tree/eec88dbcc1482b1a03a76cf9d2025a0acde8982e. Its published WASM SHA-256 matches the wrapper archive's WASM. It reports eSpeak NG 1.52-dev. The upstream wrapper archive and build recipe are included in upstream/. The wrapper does NOT pin the underlying eSpeak NG C source commit or Emscripten version beyond its published build recipe. Corresponding exact C source/modified source has not been conclusively established. **Before public redistribution, resolve that source provenance and GPL obligations.** Upstream https://github.com/espeak-ng/espeak-ng. Any reference source snapshot in upstream/ is reference only, not proof of exact correspondence.
 - Mozilla Readability 0.6.0 (Apache-2.0): https://github.com/mozilla/readability/tree/0.6.0; its license included.
-- PDF.js / pdfjs-dist 5.6.205 (Apache-2.0): https://github.com/mozilla/pdf.js; license included, including bundled PDF data files as shipped by upstream.
+- PDF.js / pdfjs-dist 6.2.108 (Apache-2.0): https://github.com/mozilla/pdf.js; license included, including bundled PDF data files as shipped by upstream.
 - Build/test-only npm packages are pinned in package-lock.json, not included in extension runtime.
 
 ## Supplied models

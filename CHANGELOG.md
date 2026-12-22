@@ -1,3 +1,10 @@
+# 1.1.3 — Playback, Ukrainian text and PDF.js
+- Pause the current reading session when playing a bundled voice sample so reading can resume afterward.
+- Improve Ukrainian text normalization for numbers, currency, percentages, time and URL separators.
+- Fix language detection in `detect()` by removing the shared word `для` from Ukrainian and Russian scoring.
+- Preserve idle synthesis workers and loaded models when seeking; cancel active inference when needed.
+- Update `pdfjs-dist` to 6.2.108 (CVE-2026-16633).
+
 # 1.1.2 — Voice installer consent and coverage
 - Request optional Chrome download permissions synchronously from the final click in a non-blocking confirmation dialog.
 - Global recommended installation and a minimum-byte plan for two distinct female and male voices in every supported language, independent of presentation filters.

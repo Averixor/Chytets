@@ -80,7 +80,7 @@ test('production content script has no MutationObserver or registration path; no
  assert.doesNotMatch(src,/MutationObserver|automatic\s*:\s*true/);
  assert.doesNotMatch(readFileSync(new URL('../src/background.js',import.meta.url),'utf8'),/\.registerContentScripts\(/);
  const man=JSON.parse(readFileSync(new URL('../dist/manifest.json',import.meta.url),'utf8'));
- assert.equal(man.version,'1.1.2');assert.equal(man.content_scripts,undefined);assert.equal(man.commands['read-selection'].suggested_key,undefined);
+ assert.equal(man.version,'1.1.3');assert.equal(man.content_scripts,undefined);assert.equal(man.commands['read-selection'].suggested_key,undefined);
  assert.equal(man.optional_host_permissions.some(s=>/claude|chatgpt|gemini|grok|deepseek|meta\.ai|kimi|google\.com/.test(s)),false);
 });
 

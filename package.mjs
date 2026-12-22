@@ -7,7 +7,7 @@ execFileSync(process.execPath, ['build.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['test/verify-dist.mjs'], { stdio: 'inherit' });
 
 // --- Архів ---
-const filename = 'Chytets-1.1.2-full.zip';
+const filename = 'Chytets-1.1.3-full.zip';
 const out = createWriteStream(filename);
 const zip = new ZipArchive({ zlib: { level: 6 } });
 
