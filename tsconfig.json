@@ -1,1 +1,21 @@
-{"compilerOptions":{"target":"ES2022","module":"ES2022","moduleResolution":"Bundler","lib":["ES2023","DOM","ES2022.Intl"],"strict":true,"noUncheckedIndexedAccess":false,"rootDir":"src","outDir":"dist","skipLibCheck":true,"types":[]},"include":["src/**/*.ts"]}
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "ES2022.Intl"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ]
+}

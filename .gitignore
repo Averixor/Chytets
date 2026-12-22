@@ -11,6 +11,7 @@
 *.onnx
 *.onnx.part
 *.ckpt
+
 # Local secrets, editor/OS files
 .env
 .env.*
