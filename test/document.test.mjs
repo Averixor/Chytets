@@ -1,5 +1,73 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
 import * as pdf from '../dist/pdf/pdf.min.mjs';
-pdf.GlobalWorkerOptions.workerSrc=new URL('../dist/pdf/pdf.worker.min.mjs',import.meta.url).href;
-function fixture(){const content='BT /F1 18 Tf 72 720 Td (Hello Chytets PDF) Tj ET';const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream'];let text='%PDF-1.4\n',offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(text.length);text+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n';}const start=text.length;text+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n';return new TextEncoder().encode(text);}
-test('local PDF.js reads a real PDF text layer',async()=>{const task=pdf.getDocument({data:fixture(),isEvalSupported:false,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../dist/pdf/standard_fonts/',import.meta.url)).replace(/\\/g,'/'),enableXfa:false});const d=await task.promise;try{const page=await d.getPage(1),content=await page.getTextContent();assert.ok(content.items.map(x=>x.str).join(' ').includes('Hello Chytets PDF'));}finally{await task.destroy();}});
+
+pdf.GlobalWorkerOptions.workerSrc = new URL(
+  '../dist/pdf/pdf.worker.min.mjs',
+  import.meta.url
+).href;
+
+// --- Фікстура PDF ---
+function fixture() {
+  const content = 'BT /F1 18 Tf 72 720 Td (Hello Chytets PDF) Tj ET';
+
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+  ];
+
+  let text = '%PDF-1.4\n';
+  const offsets = [0];
+
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(text.length);
+    text += (i + 1) + ' 0 obj\n' + objects[i] + '\nendobj\n';
+  }
+
+  const start = text.length;
+
+  text +=
+    'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' +
+    offsets
+      .slice(1)
+      .map(o => String(o).padStart(10, '0') + ' 00000 n \n')
+      .join('') +
+    'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\n' +
+    'startxref\n' + start + '\n%%EOF\n';
+
+  return new TextEncoder().encode(text);
+}
+
+// --- Тест ---
+test('local PDF.js reads a real PDF text layer', async () => {
+  const task = pdf.getDocument({
+    data: fixture(),
+    isEvalSupported: false,
+    useSystemFonts: false,
+    standardFontDataUrl: fileURLToPath(
+      new URL('../dist/pdf/standard_fonts/', import.meta.url)
+    ).replace(/\\/g, '/'),
+    enableXfa: false,
+  });
+
+  const d = await task.promise;
+
+  try {
+    const page = await d.getPage(1);
+    const content = await page.getTextContent();
+
+    assert.ok(
+      content.items
+        .map(x => x.str)
+        .join(' ')
+        .includes('Hello Chytets PDF')
+    );
+  } finally {
+    await task.destroy();
+  }
+});
