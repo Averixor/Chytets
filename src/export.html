@@ -1,1 +1,62 @@
-<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Export WAV — Chytets</title><link rel="stylesheet" href="style.css"></head><body><main class="export-page stack"><header class="brand"><img class="mark" src="icons/48.png" alt=""><div class="branding"><h1 data-i18n="export"></h1><p class="tag" data-i18n="tag"></p></div></header><section class="panel stack"><p data-i18n="exportInfo"></p><textarea id="text" aria-label="Text to export" data-placeholder="paste"></textarea><div class="grid2"><label class="field"><span data-i18n="language"></span><select id="lang"></select></label><label class="field"><span data-i18n="voice"></span><select id="voice"></select></label></div><div class="row"><button id="start" class="primary grow" data-i18n="startExport"></button><button id="cancel" data-i18n="cancel" disabled></button></div><progress id="progress" max="100" value="0"></progress><span class="mini" id="position"></span><button id="download" data-i18n="downloadWav" disabled></button><input type="file" id="file" accept=".txt,.md,.html,.htm,.pdf" hidden><button id="import" data-i18n="import"></button><div id="notice" class="notice" role="status" hidden></div></section></main><script type="module" src="export.js"></script></body></html>
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Export WAV — Chytets</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="export-page stack">
+
+    <header class="brand">
+      <img class="mark" src="icons/48.png" alt="" width="48" height="48">
+      <div class="branding">
+        <h1 data-i18n="export"></h1>
+        <p class="tag" data-i18n="tag"></p>
+      </div>
+    </header>
+
+    <section class="panel stack">
+      <p data-i18n="exportInfo"></p>
+
+      <label class="field">
+        <span data-i18n="exportText"></span>
+        <textarea id="text" data-placeholder="paste"
+                  autocomplete="off" spellcheck="false"></textarea>
+      </label>
+
+      <div class="grid2">
+        <label class="field">
+          <span data-i18n="language"></span>
+          <select id="lang"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="voice"></span>
+          <select id="voice"></select>
+        </label>
+      </div>
+
+      <div class="row">
+        <button type="button" id="start" class="primary grow"
+                data-i18n="startExport"></button>
+        <button type="button" id="cancel" data-i18n="cancel" disabled></button>
+      </div>
+
+      <progress id="progress" max="100" value="0"
+                aria-describedby="position"></progress>
+      <span class="mini" id="position"></span>
+
+      <button type="button" id="download" data-i18n="downloadWav" disabled></button>
+
+      <input type="file" id="file" accept=".txt,.md,.html,.htm,.pdf" hidden>
+      <button type="button" id="import" aria-controls="file"
+              data-i18n="import"></button>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+    </section>
+
+  </main>
+  <script type="module" src="export.js"></script>
+</body>
+</html>

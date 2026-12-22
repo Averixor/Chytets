@@ -8,8 +8,9 @@ import {
 } from '../dist/core.js';
 
 import {
-  tokenIds, validateConfig, validateSession,
+  phonemize, tokenIds, validateConfig, validateSession,
 } from '../dist/engine.js';
+import createESpeak from '../dist/espeak/espeak-ng.js';
 
 import { normalize, ukrainianNumber } from '../dist/normalization.js';
 
@@ -22,6 +23,17 @@ import 'fake-indexeddb/auto';
 
 // --- Конфігурація української моделі ---
 const cfg = JSON.parse(readFileSync('dist/model/uk/voice.json'));
+
+test('eSpeak treats leading hyphens as text, including bullets and negative numbers', async () => {
+  const errors = [];
+  const opts = { printErr: msg => errors.push(msg) };
+  const ipa = text => phonemize(createESpeak, text, 'en-us', opts);
+
+  assert.equal(await ipa('- Hello world'), await ipa('Hello world'));
+  assert.equal(await ipa('--hello'), await ipa('hello'));
+  assert.equal(await ipa('-3 degrees'), await ipa('minus three degrees'));
+  assert.deepEqual(errors, []);
+});
 
 // --- Тест 1 ---
 test('Unicode text model mapping and speaker IDs', () => {

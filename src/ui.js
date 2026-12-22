@@ -1,71 +1,656 @@
-import {readError} from './read-errors.js';
-import {message,settings,defaults} from './core.js';
-import {installedCatalog} from './models.js';
-const translations={
- en:{app:'Chytets',tag:'Local neural reader',read:'Read',article:'Article',page:'Page',selection:'Selection',from:'From cursor',answer:'Latest AI answer',paste:'Paste text to read',import:'Import document',play:'Play / pause',stop:'Stop',prev:'Previous sentence',next:'Next sentence',prevP:'Previous paragraph',nextP:'Next paragraph',speed:'Speed',volume:'Volume',language:'Language',voice:'Voice',engine:'Engine',system:'System voices',piper:'Neural voices · offline',auto:'Automatic',settings:'Settings',models:'Voices & models',show:'Show player',export:'Export WAV',ready:'Ready',idle:'Ready',loading_model:'Loading model',generating:'Generating',buffering:'Buffering',playing:'Playing',paused:'Paused',stopped:'Stopped',completed:'Completed',error:'Error',estimate:'Estimated remaining',general:'General',appearance:'Appearance',privacy:'Privacy & diagnostics',fallback:'Ambiguous text language',theme:'Theme',light:'Light',dark:'Dark',interface:'Interface language',highlight:'Highlight',sentence:'Sentence',paragraph:'Paragraph',off:'Off',color:'Highlight color',opacity:'Highlight opacity',scroll:'Auto-scroll',floating:'Floating player',shortcutsEnabled:'Enable explicitly assigned keyboard shortcuts',playerOpacity:'Player opacity',remote:'Allow remote system voices (text may be sent online)',shortcuts:'Keyboard shortcuts',cache:'Clear temporary audio cache',reset:'Reset settings',diag:'Download diagnostics',configExport:'Export settings',configImport:'Import settings',search:'Search voices',installed:'Installed',bundled:'Bundled · offline',download:'Download',remove:'Remove',preview:'Preview',use:'Use voice',custom:'Import Piper model',name:'Model name',onnx:'ONNX model',json:'Piper JSON',add:'Validate & install',cancel:'Cancel',noText:'Enter text or choose a page source.',noSystem:'No matching system voice on this device.',fileSelect:'TXT, Markdown, HTML, PDF',voiceInfo:'Built-in voices are packaged with the extension. Downloaded voices can be removed.',localInfo:'Text is processed locally. No telemetry; only explicit model downloads use the internet.',exportInfo:'Export regenerates all sentences locally. No system voice PCM is available.',startExport:'Generate WAV',downloadWav:'Save WAV',back:'Back',first:'Choose a language and voice, then start reading.',seconds:'s',confirm:'Continue?',notInstalled:'Not installed',bytes:'MB',systemVoice:'System voice',working:'Working…',fileError:'This document has no readable text.',clearHistory:'Clear active reading',unavailable:'Unavailable',exportDone:'WAV ready',status:'Status',current:'Current sentence',all:'All languages',mute:'Mute',online:'Network permission',selectVoice:'Choose voice',highlightColor:'Color',modelDetails:'Model details',modelWarning:'Only install models from sources you trust. A test inference is required.',privacyPolicy:'Privacy policy'},
- ru:{app:'Читець',tag:'Локальная нейросетевая озвучка',read:'Читать',article:'Статья',page:'Страница',selection:'Выделение',from:'Отсюда',answer:'Последний ответ ИИ',paste:'Вставьте текст для озвучки',import:'Импорт документа',play:'Пауза / продолжить',stop:'Стоп',prev:'Предыдущее предложение',next:'Следующее предложение',prevP:'Предыдущий абзац',nextP:'Следующий абзац',speed:'Скорость',volume:'Громкость',language:'Язык',voice:'Голос',engine:'Движок',system:'Системные голоса',piper:'Нейросеть · офлайн',auto:'Автоматически',settings:'Настройки',models:'Голоса и модели',show:'Показать плеер',export:'Экспорт WAV',ready:'Готово',idle:'Готово',loading_model:'Загрузка модели',generating:'Генерация',buffering:'Буферизация',playing:'Чтение',paused:'Пауза',stopped:'Остановлено',completed:'Завершено',error:'Ошибка',estimate:'Осталось примерно',general:'Основные',appearance:'Внешний вид',privacy:'Приватность и диагностика',fallback:'Язык неоднозначного текста',theme:'Тема',light:'Светлая',dark:'Тёмная',interface:'Язык интерфейса',highlight:'Подсветка',sentence:'Предложение',paragraph:'Абзац',off:'Выключено',color:'Цвет подсветки',opacity:'Прозрачность подсветки',scroll:'Автопрокрутка',floating:'Плавающий плеер',shortcutsEnabled:'Включить назначенные горячие клавиши',playerOpacity:'Прозрачность плеера',remote:'Разрешить удалённые системные голоса (текст может передаваться в сеть)',shortcuts:'Горячие клавиши',cache:'Очистить временный аудиокеш',reset:'Сбросить настройки',diag:'Скачать диагностику',configExport:'Экспорт настроек',configImport:'Импорт настроек',search:'Поиск голосов',installed:'Установлена',bundled:'В комплекте · офлайн',download:'Загрузить',remove:'Удалить',preview:'Прослушать',use:'Выбрать голос',custom:'Импорт модели Piper',name:'Название модели',onnx:'Модель ONNX',json:'Конфигурация Piper JSON',add:'Проверить и установить',cancel:'Отмена',noText:'Введите текст или выберите источник страницы.',noSystem:'На устройстве нет подходящего системного голоса.',fileSelect:'TXT, Markdown, HTML, PDF',voiceInfo:'Базовые модели входят в комплект. Дополнительные можно удалить.',localInfo:'Текст обрабатывается локально. Телеметрии нет; интернет используется только для выбранных загрузок.',exportInfo:'Экспорт заново синтезирует весь текст локально. Системные голоса не предоставляют PCM.',startExport:'Создать WAV',downloadWav:'Сохранить WAV',back:'Назад',first:'Выберите язык и голос, затем начните чтение.',seconds:'с',confirm:'Продолжить?',notInstalled:'Не установлена',bytes:'МБ',systemVoice:'Системный голос',working:'Обработка…',fileError:'В документе нет читаемого текста.',clearHistory:'Очистить активное чтение',unavailable:'Недоступно',exportDone:'WAV готов',status:'Статус',current:'Текущее предложение',all:'Все языки',mute:'Без звука',online:'Доступ к сети',selectVoice:'Выберите голос',highlightColor:'Цвет',modelDetails:'О модели',modelWarning:'Устанавливайте модели только из доверенных источников. Требуется тестовый синтез.',privacyPolicy:'Политика приватности'},
- uk:{app:'Читець',tag:'Локальне нейромережеве озвучення',read:'Читати',article:'Стаття',page:'Сторінка',selection:'Виділення',from:'Звідси',answer:'Остання відповідь ШІ',paste:'Вставте текст для озвучення',import:'Імпорт документа',play:'Пауза / продовжити',stop:'Зупинити',prev:'Попереднє речення',next:'Наступне речення',prevP:'Попередній абзац',nextP:'Наступний абзац',speed:'Швидкість',volume:'Гучність',language:'Мова',voice:'Голос',engine:'Рушій',system:'Системні голоси',piper:'Нейромережа · офлайн',auto:'Автоматично',settings:'Налаштування',models:'Голоси й моделі',show:'Показати плеєр',export:'Експорт WAV',ready:'Готово',idle:'Готово',loading_model:'Завантаження моделі',generating:'Генерація',buffering:'Буферизація',playing:'Читання',paused:'Пауза',stopped:'Зупинено',completed:'Завершено',error:'Помилка',estimate:'Залишилося приблизно',general:'Основні',appearance:'Зовнішній вигляд',privacy:'Приватність і діагностика',fallback:'Мова неоднозначного тексту',theme:'Тема',light:'Світла',dark:'Темна',interface:'Мова інтерфейсу',highlight:'Підсвічування',sentence:'Речення',paragraph:'Абзац',off:'Вимкнено',color:'Колір підсвічування',opacity:'Прозорість підсвічування',scroll:'Автопрокрутка',floating:'Плаваючий плеєр',shortcutsEnabled:'Увімкнути призначені гарячі клавіші',playerOpacity:'Прозорість плеєра',remote:'Дозволити віддалені системні голоси (текст може передаватися в мережу)',shortcuts:'Гарячі клавіші',cache:'Очистити тимчасовий аудіокеш',reset:'Скинути налаштування',diag:'Завантажити діагностику',configExport:'Експорт налаштувань',configImport:'Імпорт налаштувань',search:'Пошук голосів',installed:'Встановлено',bundled:'У комплекті · офлайн',download:'Завантажити',remove:'Видалити',preview:'Прослухати',use:'Обрати голос',custom:'Імпорт моделі Piper',name:'Назва моделі',onnx:'Модель ONNX',json:'Конфігурація Piper JSON',add:'Перевірити і встановити',cancel:'Скасувати',noText:'Введіть текст або оберіть джерело сторінки.',noSystem:'На пристрої немає відповідного системного голосу.',fileSelect:'TXT, Markdown, HTML, PDF',voiceInfo:'Базові моделі є у комплекті. Додаткові можна видалити.',localInfo:'Текст обробляється локально. Телеметрії немає; інтернет потрібен лише для обраних завантажень.',exportInfo:'Експорт повторно синтезує весь текст локально. Системні голоси не надають PCM.',startExport:'Створити WAV',downloadWav:'Зберегти WAV',back:'Назад',first:'Оберіть мову й голос, а потім почніть читання.',seconds:'с',confirm:'Продовжити?',notInstalled:'Не встановлено',bytes:'МБ',systemVoice:'Системний голос',working:'Обробка…',fileError:'У документі немає читабельного тексту.',clearHistory:'Очистити активне читання',unavailable:'Недоступно',exportDone:'WAV готовий',status:'Стан',current:'Поточне речення',all:'Усі мови',mute:'Без звуку',online:'Доступ до мережі',selectVoice:'Оберіть голос',highlightColor:'Колір',modelDetails:'Про модель',modelWarning:'Встановлюйте моделі лише з надійних джерел. Потрібен тестовий синтез.',privacyPolicy:'Політика приватності'}
+import { readError } from './read-errors.js';
+import { message, settings, defaults } from './core.js';
+import { installedCatalog } from './models.js';
+
+export { defaults };
+
+/* ============================================================
+   Translations
+   ============================================================ */
+
+const translations = {
+  en: {
+    app: 'Chytets', tag: 'Local neural reader',
+    read: 'Read', article: 'Article', page: 'Page', selection: 'Selection',
+    from: 'From cursor', answer: 'Latest AI answer',
+    paste: 'Paste text to read', import: 'Import document',
+    play: 'Play / pause', stop: 'Stop',
+    prev: 'Previous sentence', next: 'Next sentence',
+    prevP: 'Previous paragraph', nextP: 'Next paragraph',
+    speed: 'Speed', volume: 'Volume', mute: 'Mute',
+    language: 'Language', voice: 'Voice', engine: 'Engine',
+    system: 'System voices', piper: 'Neural voices · offline',
+    systemVoice: 'System voice', auto: 'Automatic',
+    settings: 'Settings', models: 'Voices & models',
+    show: 'Show player', export: 'Export WAV',
+    ready: 'Ready', idle: 'Ready', loading_model: 'Loading model',
+    generating: 'Generating', buffering: 'Buffering', playing: 'Playing',
+    paused: 'Paused', stopped: 'Stopped', completed: 'Completed',
+    error: 'Error', estimate: 'Estimated remaining',
+    status: 'Status', current: 'Current sentence',
+    general: 'General', appearance: 'Appearance',
+    privacy: 'Privacy & diagnostics',
+    fallback: 'Ambiguous text language',
+    theme: 'Theme', light: 'Light', dark: 'Dark',
+    interface: 'Interface language',
+    highlight: 'Highlight', sentence: 'Sentence', paragraph: 'Paragraph',
+    off: 'Off', color: 'Highlight color', highlightColor: 'Color',
+    opacity: 'Highlight opacity', scroll: 'Auto-scroll',
+    floating: 'Floating player',
+    shortcutsEnabled: 'Enable explicitly assigned keyboard shortcuts',
+    playerOpacity: 'Player opacity',
+    remote: 'Allow remote system voices (text may be sent online)',
+    shortcuts: 'Keyboard shortcuts',
+    cache: 'Clear temporary audio cache', reset: 'Reset settings',
+    diag: 'Download diagnostics',
+    configExport: 'Export settings', configImport: 'Import settings',
+    search: 'Search voices', all: 'All languages',
+    installed: 'Installed', notInstalled: 'Not installed',
+    bundled: 'Bundled · offline', download: 'Download', remove: 'Remove',
+    preview: 'Preview', use: 'Use voice', sample: 'Listen to sample',
+    custom: 'Import Piper model', name: 'Model name',
+    onnx: 'ONNX model', json: 'Piper JSON', add: 'Validate & install',
+    cancel: 'Cancel', bytes: 'MB', modelSize: 'Model size',
+    male: 'Male', female: 'Female', anyGender: 'All voices',
+    recommended: 'Recommended', selectVoice: 'Choose voice',
+    readyVoices: 'Installed distinct voices',
+    installSet: 'Install recommended voices · all languages',
+    installMinimum: 'Install minimum 2 female + 2 male · each language',
+    minimumMissing: 'Some languages have fewer than 2 voices of each gender installed.',
+    minimumReady: 'All three languages have at least 2 female and 2 male voices.',
+    minimumUnavailable: 'The available catalog cannot satisfy the minimum.',
+    installSetInfo: 'Downloads missing models for all languages, regardless of the list filters. Text and synthesis remain local.',
+    qualityNote: 'Larger models can be slower. Listen before choosing.',
+    kokoroRU: 'Russian Kokoro uses local eSpeak with IPA normalization, not RUAccent. Stress can differ from the upstream demo.',
+    downloadTitle: 'Confirm voice download',
+    downloadConsent: 'Only the selected model files will be downloaded. Chrome may ask for network permission.',
+    downloadDenied: 'Network permission was not granted. Click Download again and allow access to the model files.',
+    downloadCancelled: 'Download cancelled. Previously installed voices remain available.',
+    gestureError: 'Chrome rejected the permission request. Click Download again and confirm directly in the dialog.',
+    online: 'Network permission',
+    noText: 'Enter text or choose a page source.',
+    noSystem: 'No matching system voice on this device.',
+    fileSelect: 'TXT, Markdown, HTML, PDF',
+    voiceInfo: 'Built-in voices are packaged with the extension. Downloaded voices can be removed.',
+    localInfo: 'Text is processed locally. No telemetry; only explicit model downloads use the internet.',
+    exportInfo: 'Export regenerates all sentences locally. No system voice PCM is available.',
+    startExport: 'Generate WAV', downloadWav: 'Save WAV', back: 'Back',
+    first: 'Choose a language and voice, then start reading.',
+    seconds: 's', confirm: 'Continue?', working: 'Working…',
+    fileError: 'This document has no readable text.',
+    clearHistory: 'Clear active reading', unavailable: 'Unavailable',
+    exportDone: 'WAV ready', modelDetails: 'Model details',
+    modelWarning: 'Only install models from sources you trust. A test inference is required.',
+    privacyPolicy: 'Privacy policy',
+    storage: 'Storage', storageUnit: 'MB', singleThread: '1 thread',
+  },
+  ru: {
+    app: 'Читець', tag: 'Локальная нейросетевая озвучка',
+    read: 'Читать', article: 'Статья', page: 'Страница', selection: 'Выделение',
+    from: 'Отсюда', answer: 'Последний ответ ИИ',
+    paste: 'Вставьте текст для озвучки', import: 'Импорт документа',
+    play: 'Пауза / продолжить', stop: 'Стоп',
+    prev: 'Предыдущее предложение', next: 'Следующее предложение',
+    prevP: 'Предыдущий абзац', nextP: 'Следующий абзац',
+    speed: 'Скорость', volume: 'Громкость', mute: 'Без звука',
+    language: 'Язык', voice: 'Голос', engine: 'Движок',
+    system: 'Системные голоса', piper: 'Нейросеть · офлайн',
+    systemVoice: 'Системный голос', auto: 'Автоматически',
+    settings: 'Настройки', models: 'Голоса и модели',
+    show: 'Показать плеер', export: 'Экспорт WAV',
+    ready: 'Готово', idle: 'Готово', loading_model: 'Загрузка модели',
+    generating: 'Генерация', buffering: 'Буферизация', playing: 'Чтение',
+    paused: 'Пауза', stopped: 'Остановлено', completed: 'Завершено',
+    error: 'Ошибка', estimate: 'Осталось примерно',
+    status: 'Статус', current: 'Текущее предложение',
+    general: 'Основные', appearance: 'Внешний вид',
+    privacy: 'Приватность и диагностика',
+    fallback: 'Язык неоднозначного текста',
+    theme: 'Тема', light: 'Светлая', dark: 'Тёмная',
+    interface: 'Язык интерфейса',
+    highlight: 'Подсветка', sentence: 'Предложение', paragraph: 'Абзац',
+    off: 'Выключено', color: 'Цвет подсветки', highlightColor: 'Цвет',
+    opacity: 'Прозрачность подсветки', scroll: 'Автопрокрутка',
+    floating: 'Плавающий плеер',
+    shortcutsEnabled: 'Включить назначенные горячие клавиши',
+    playerOpacity: 'Прозрачность плеера',
+    remote: 'Разрешить удалённые системные голоса (текст может передаваться в сеть)',
+    shortcuts: 'Горячие клавиши',
+    cache: 'Очистить временный аудиокеш', reset: 'Сбросить настройки',
+    diag: 'Скачать диагностику',
+    configExport: 'Экспорт настроек', configImport: 'Импорт настроек',
+    search: 'Поиск голосов', all: 'Все языки',
+    installed: 'Установлена', notInstalled: 'Не установлена',
+    bundled: 'В комплекте · офлайн', download: 'Загрузить', remove: 'Удалить',
+    preview: 'Прослушать', use: 'Выбрать голос', sample: 'Послушать образец',
+    custom: 'Импорт модели Piper', name: 'Название модели',
+    onnx: 'Модель ONNX', json: 'Конфигурация Piper JSON',
+    add: 'Проверить и установить',
+    cancel: 'Отмена', bytes: 'МБ', modelSize: 'Размер модели',
+    male: 'Мужской', female: 'Женский', anyGender: 'Все голоса',
+    recommended: 'Рекомендуется', selectVoice: 'Выберите голос',
+    readyVoices: 'Установлено разных голосов',
+    installSet: 'Установить рекомендуемые голоса · все языки',
+    installMinimum: 'Доустановить минимум 2 женских + 2 мужских на язык',
+    minimumMissing: 'Не во всех языках установлено по 2 голоса каждого пола.',
+    minimumReady: 'Для всех трёх языков установлено не менее 2 женских и 2 мужских голосов.',
+    minimumUnavailable: 'Доступных моделей недостаточно для выполнения минимума.',
+    installSetInfo: 'Загружаются недостающие модели для всех языков, независимо от фильтра списка. Текст и синтез остаются локальными.',
+    qualityNote: 'Крупные модели могут быть медленнее. Сравните образцы перед выбором.',
+    kokoroRU: 'Русский Kokoro использует локальный eSpeak и нормализацию IPA, без RUAccent. Ударения могут отличаться от оригинального демо.',
+    downloadTitle: 'Подтверждение загрузки голосов',
+    downloadConsent: 'Будут загружены только перечисленные файлы моделей. Chrome может запросить разрешение на доступ к сети.',
+    downloadDenied: 'Доступ к сети не разрешён. Нажмите «Загрузить» ещё раз и разрешите доступ к файлам моделей.',
+    downloadCancelled: 'Загрузка отменена. Ранее установленные голоса сохранены.',
+    gestureError: 'Chrome отклонил запрос разрешения. Нажмите «Загрузить» ещё раз и подтвердите в окне.',
+    online: 'Доступ к сети',
+    noText: 'Введите текст или выберите источник страницы.',
+    noSystem: 'На устройстве нет подходящего системного голоса.',
+    fileSelect: 'TXT, Markdown, HTML, PDF',
+    voiceInfo: 'Базовые модели входят в комплект. Дополнительные можно удалить.',
+    localInfo: 'Текст обрабатывается локально. Телеметрии нет; интернет используется только для выбранных загрузок.',
+    exportInfo: 'Экспорт заново синтезирует весь текст локально. Системные голоса не предоставляют PCM.',
+    startExport: 'Создать WAV', downloadWav: 'Сохранить WAV', back: 'Назад',
+    first: 'Выберите язык и голос, затем начните чтение.',
+    seconds: 'с', confirm: 'Продолжить?', working: 'Обработка…',
+    fileError: 'В документе нет читаемого текста.',
+    clearHistory: 'Очистить активное чтение', unavailable: 'Недоступно',
+    exportDone: 'WAV готов', modelDetails: 'О модели',
+    modelWarning: 'Устанавливайте модели только из доверенных источников. Требуется тестовый синтез.',
+    privacyPolicy: 'Политика приватности',
+    storage: 'Хранилище', storageUnit: 'МБ', singleThread: '1 поток',
+  },
+  uk: {
+    app: 'Читець', tag: 'Локальне нейромережеве озвучення',
+    read: 'Читати', article: 'Стаття', page: 'Сторінка', selection: 'Виділення',
+    from: 'Звідси', answer: 'Остання відповідь ШІ',
+    paste: 'Вставте текст для озвучення', import: 'Імпорт документа',
+    play: 'Пауза / продовжити', stop: 'Зупинити',
+    prev: 'Попереднє речення', next: 'Наступне речення',
+    prevP: 'Попередній абзац', nextP: 'Наступний абзац',
+    speed: 'Швидкість', volume: 'Гучність', mute: 'Без звуку',
+    language: 'Мова', voice: 'Голос', engine: 'Рушій',
+    system: 'Системні голоси', piper: 'Нейромережа · офлайн',
+    systemVoice: 'Системний голос', auto: 'Автоматично',
+    settings: 'Налаштування', models: 'Голоси й моделі',
+    show: 'Показати плеєр', export: 'Експорт WAV',
+    ready: 'Готово', idle: 'Готово', loading_model: 'Завантаження моделі',
+    generating: 'Генерація', buffering: 'Буферизація', playing: 'Читання',
+    paused: 'Пауза', stopped: 'Зупинено', completed: 'Завершено',
+    error: 'Помилка', estimate: 'Залишилося приблизно',
+    status: 'Стан', current: 'Поточне речення',
+    general: 'Основні', appearance: 'Зовнішній вигляд',
+    privacy: 'Приватність і діагностика',
+    fallback: 'Мова неоднозначного тексту',
+    theme: 'Тема', light: 'Світла', dark: 'Темна',
+    interface: 'Мова інтерфейсу',
+    highlight: 'Підсвічування', sentence: 'Речення', paragraph: 'Абзац',
+    off: 'Вимкнено', color: 'Колір підсвічування', highlightColor: 'Колір',
+    opacity: 'Прозорість підсвічування', scroll: 'Автопрокрутка',
+    floating: 'Плаваючий плеєр',
+    shortcutsEnabled: 'Увімкнути призначені гарячі клавіші',
+    playerOpacity: 'Прозорість плеєра',
+    remote: 'Дозволити віддалені системні голоси (текст може передаватися в мережу)',
+    shortcuts: 'Гарячі клавіші',
+    cache: 'Очистити тимчасовий аудіокеш', reset: 'Скинути налаштування',
+    diag: 'Завантажити діагностику',
+    configExport: 'Експорт налаштувань', configImport: 'Імпорт налаштувань',
+    search: 'Пошук голосів', all: 'Усі мови',
+    installed: 'Встановлено', notInstalled: 'Не встановлено',
+    bundled: 'У комплекті · офлайн', download: 'Завантажити', remove: 'Видалити',
+    preview: 'Прослухати', use: 'Обрати голос', sample: 'Прослухати зразок',
+    custom: 'Імпорт моделі Piper', name: 'Назва моделі',
+    onnx: 'Модель ONNX', json: 'Конфігурація Piper JSON',
+    add: 'Перевірити і встановити',
+    cancel: 'Скасувати', bytes: 'МБ', modelSize: 'Розмір моделі',
+    male: 'Чоловічий', female: 'Жіночий', anyGender: 'Усі голоси',
+    recommended: 'Рекомендовано', selectVoice: 'Оберіть голос',
+    readyVoices: 'Встановлено різних голосів',
+    installSet: 'Встановити рекомендовані голоси · усі мови',
+    installMinimum: 'Довстановити мінімум 2 жіночі + 2 чоловічі на мову',
+    minimumMissing: 'Не для всіх мов встановлено по 2 голоси кожної статі.',
+    minimumReady: 'Для всіх трьох мов встановлено щонайменше 2 жіночі та 2 чоловічі голоси.',
+    minimumUnavailable: 'Доступних моделей недостатньо для виконання мінімуму.',
+    installSetInfo: 'Завантажуються відсутні моделі для всіх мов, незалежно від фільтра списку. Текст і синтез залишаються локальними.',
+    qualityNote: 'Великі моделі можуть працювати повільніше. Порівняйте зразки перед вибором.',
+    kokoroRU: 'Російський Kokoro використовує локальний eSpeak та нормалізацію IPA, без RUAccent. Наголоси можуть відрізнятися від оригінального демо.',
+    downloadTitle: 'Підтвердження завантаження голосів',
+    downloadConsent: 'Буде завантажено лише перелічені файли моделей. Chrome може запитати дозвіл на доступ до мережі.',
+    downloadDenied: 'Доступ до мережі не надано. Натисніть «Завантажити» знову та дозвольте доступ до файлів моделей.',
+    downloadCancelled: 'Завантаження скасовано. Раніше встановлені голоси збережено.',
+    gestureError: 'Chrome відхилив запит дозволу. Натисніть «Завантажити» ще раз і підтвердьте у вікні.',
+    online: 'Доступ до мережі',
+    noText: 'Введіть текст або оберіть джерело сторінки.',
+    noSystem: 'На пристрої немає відповідного системного голосу.',
+    fileSelect: 'TXT, Markdown, HTML, PDF',
+    voiceInfo: 'Базові моделі є у комплекті. Додаткові можна видалити.',
+    localInfo: 'Текст обробляється локально. Телеметрії немає; інтернет потрібен лише для обраних завантажень.',
+    exportInfo: 'Експорт повторно синтезує весь текст локально. Системні голоси не надають PCM.',
+    startExport: 'Створити WAV', downloadWav: 'Зберегти WAV', back: 'Назад',
+    first: 'Оберіть мову й голос, а потім почніть читання.',
+    seconds: 'с', confirm: 'Продовжити?', working: 'Обробка…',
+    fileError: 'У документі немає читабельного тексту.',
+    clearHistory: 'Очистити активне читання', unavailable: 'Недоступно',
+    exportDone: 'WAV готовий', modelDetails: 'Про модель',
+    modelWarning: 'Встановлюйте моделі лише з надійних джерел. Потрібен тестовий синтез.',
+    privacyPolicy: 'Політика приватності',
+    storage: 'Сховище', storageUnit: 'МБ', singleThread: '1 потік',
+  },
 };
-Object.assign(translations.en,{piper:'Neural voices · offline',male:'Male',female:'Female',anyGender:'All voices',recommended:'Recommended',installSet:'Install recommended voices',sample:'Listen to sample',readyVoices:'Installed distinct voices',installSetInfo:'Downloads only missing recommended models. All text and synthesis remain local.',modelSize:'Model size',qualityNote:'Larger models can be slower. Listen before choosing.',kokoroRU:'Russian Kokoro uses local eSpeak with IPA normalization, not RUAccent. Stress can differ from the upstream demo.'});
-Object.assign(translations.ru,{piper:'Нейросеть · офлайн',male:'Мужской',female:'Женский',anyGender:'Все голоса',recommended:'Рекомендуется',installSet:'Установить рекомендуемые голоса',sample:'Послушать образец',readyVoices:'Установлено разных голосов',installSetInfo:'Загрузятся только неустановленные рекомендуемые модели. Текст и синтез остаются локальными.',modelSize:'Размер модели',qualityNote:'Крупные модели могут быть медленнее. Сравните образцы перед выбором.',kokoroRU:'Русский Kokoro использует локальный eSpeak и нормализацию IPA, без RUAccent. Ударения могут отличаться от оригинального демо.'});
-Object.assign(translations.uk,{piper:'Нейромережа · офлайн',male:'Чоловічий',female:'Жіночий',anyGender:'Усі голоси',recommended:'Рекомендовано',installSet:'Встановити рекомендовані голоси',sample:'Прослухати зразок',readyVoices:'Встановлено різних голосів',installSetInfo:'Завантажаться лише невстановлені рекомендовані моделі. Текст і синтез залишаються локальними.',modelSize:'Розмір моделі',qualityNote:'Великі моделі можуть працювати повільніше. Порівняйте зразки перед вибором.',kokoroRU:'Російський Kokoro використовує локальний eSpeak та нормалізацію IPA, без RUAccent. Наголоси можуть відрізнятися від оригінального демо.'});
-Object.assign(translations.en,{installSet:'Install recommended voices · all languages',installMinimum:'Install minimum 2 female + 2 male · each language',minimumMissing:'Some languages have fewer than 2 voices of each gender installed.',minimumReady:'All three languages have at least 2 female and 2 male voices.',minimumUnavailable:'The available catalog cannot satisfy the minimum.',installSetInfo:'Downloads missing models for all languages, regardless of the list filters. Text and synthesis remain local.',downloadTitle:'Confirm voice download',downloadConsent:'Only the selected model files will be downloaded. Chrome may ask for network permission.',downloadDenied:'Network permission was not granted. Click Download again and allow access to the model files.',downloadCancelled:'Download cancelled. Previously installed voices remain available.',gestureError:'Chrome rejected the permission request. Click Download again and confirm directly in the dialog.'});
-Object.assign(translations.ru,{installSet:'Установить рекомендуемые голоса · все языки',installMinimum:'Доустановить минимум 2 женских + 2 мужских на язык',minimumMissing:'Не во всех языках установлено по 2 голоса каждого пола.',minimumReady:'Для всех трёх языков установлено не менее 2 женских и 2 мужских голосов.',minimumUnavailable:'Доступных моделей недостаточно для выполнения минимума.',installSetInfo:'Загружаются недостающие модели для всех языков, независимо от фильтра списка. Текст и синтез остаются локальными.',downloadTitle:'Подтверждение загрузки голосов',downloadConsent:'Будут загружены только перечисленные файлы моделей. Chrome может запросить разрешение на доступ к сети.',downloadDenied:'Доступ к сети не разрешён. Нажмите «Загрузить» ещё раз и разрешите доступ к файлам моделей.',downloadCancelled:'Загрузка отменена. Ранее установленные голоса сохранены.',gestureError:'Chrome отклонил запрос разрешения. Нажмите «Загрузить» ещё раз и подтвердите в окне.'});
-Object.assign(translations.uk,{installSet:'Встановити рекомендовані голоси · усі мови',installMinimum:'Довстановити мінімум 2 жіночі + 2 чоловічі на мову',minimumMissing:'Не для всіх мов встановлено по 2 голоси кожної статі.',minimumReady:'Для всіх трьох мов встановлено щонайменше 2 жіночі та 2 чоловічі голоси.',minimumUnavailable:'Доступних моделей недостатньо для виконання мінімуму.',installSetInfo:'Завантажуються відсутні моделі для всіх мов, незалежно від фільтра списку. Текст і синтез залишаються локальними.',downloadTitle:'Підтвердження завантаження голосів',downloadConsent:'Буде завантажено лише перелічені файли моделей. Chrome може запитати дозвіл на доступ до мережі.',downloadDenied:'Доступ до мережі не надано. Натисніть «Завантажити» знову та дозвольте доступ до файлів моделей.',downloadCancelled:'Завантаження скасовано. Раніше встановлені голоси збережено.',gestureError:'Chrome відхилив запит дозволу. Натисніть «Завантажити» ще раз і підтвердьте у вікні.'});
-Object.assign(translations.en,{storage:'Storage',storageUnit:'MB',singleThread:'1 thread'});
-Object.assign(translations.ru,{storage:'Хранилище',storageUnit:'МБ',singleThread:'1 поток'});
-Object.assign(translations.uk,{storage:'Сховище',storageUnit:'МБ',singleThread:'1 потік'});
-export const $=id=>document.getElementById(id);
-export let config=settings({}),dict=translations.uk,models=[];
-export const t=k=>dict[k]??k;
-export const languages={uk:'Українська',ru:'Русский',en:'English'};
-export const examples={uk:"Добрий день! Це локальний нейромережевий голос. Україна, Київ, ґанок, п'ятнадцять відсотків.",ru:'Здравствуйте! Это локальный нейросетевой голос. Всё работает без интернета.',en:'Hello! This is a local neural voice. It works without an internet connection.'};
-export async function send(cmd,data={}){const r=await chrome.runtime.sendMessage(message('bg',cmd,data));if(!r?.ok)throw Error(readError(r?.error,document.documentElement.lang));return r;}
-export function localize(){
- const lang=config.ui==='auto'?(navigator.language.startsWith('uk')?'uk':navigator.language.startsWith('ru')?'ru':'en'):config.ui;dict=translations[lang];document.documentElement.lang=lang;
- document.documentElement.dataset.theme=config.theme;for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=t(e.dataset.i18n);for(const e of document.querySelectorAll('[data-title]')){e.title=t(e.dataset.title);e.setAttribute('aria-label',t(e.dataset.title));}for(const e of document.querySelectorAll('[data-placeholder]'))e.placeholder=t(e.dataset.placeholder);
+
+export const languages = { uk: 'Українська', ru: 'Русский', en: 'English' };
+
+export const examples = {
+  uk: "Добрий день! Це локальний нейромережевий голос. Україна, Київ, ґанок, п'ятнадцять відсотків.",
+  ru: 'Здравствуйте! Это локальный нейросетевой голос. Всё работает без интернета.',
+  en: 'Hello! This is a local neural voice. It works without an internet connection.',
+};
+
+/* ============================================================
+   Shared state
+   ============================================================ */
+
+export const $ = id => document.getElementById(id);
+
+export let config = settings({});
+export let models = [];
+
+let dict = translations.uk;
+
+/** Missing keys fall back to English, then to the key itself. */
+export const t = key => dict[key] ?? translations.en[key] ?? key;
+
+export async function reloadModels() {
+  models = await installedCatalog();
+  return models;
 }
-export async function init(){config=settings((await chrome.storage.local.get('config')).config);localize();models=await installedCatalog();return config;}
-export async function reloadModels(){models=await installedCatalog();return models;}
-export async function save(patch){config=settings({...config,...patch});await send('CONFIG',{config});localize();return config;}
-export function status(message,error=false){const target=$('models')&&!$('models').hidden&&$('modelNotice')?$('modelNotice'):$('notice');for(const el of [$('notice'),$('modelNotice')])if(el){el.textContent=el===target?message:'';el.classList.toggle('error',el===target&&error);el.hidden=el!==target||!message;}}
-export async function act(fn){try{status('');return await fn();}catch(e){status(e.message||String(e),true);}}
-export function opt(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);return o;}
-export function fillLang(el,auto=true){el.replaceChildren();if(auto)opt(el,'auto',t('auto'));for(const [lang,name] of Object.entries(languages))opt(el,lang,name);}
-export function fillVoices(el,lang){el.replaceChildren();const list=models.filter(m=>m.installed&&(lang==='auto'||m.lang===lang));for(const m of list)for(const [name,speaker] of Object.entries(m.speakers)){const o=opt(el,JSON.stringify([m.lang,m.id,speaker]),(lang==='auto'?languages[m.lang]+' · ':'')+name+' · '+(m.genders?.[name]?t(m.genders[name])+' · ':'')+m.engine+' '+m.quality);if(config.voices[m.lang]===m.id&&config.speakers[m.lang]===speaker&&m.lang===(lang==='auto'?config.fallback:lang))o.selected=true;}}
-export async function chooseVoice(value){const [l,id,speaker]=JSON.parse(value);await save({voices:{...config.voices,[l]:id},speakers:{...config.speakers,[l]:speaker},...(config.lang==='auto'?{fallback:l}:{})});}
-export function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
-export function time(sec){if(!Number.isFinite(sec))return '0:00';return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');}
-export function displayState(s){
- if(!s)return;const st=$('status');if(st){st.textContent=t(s.status.replaceAll('-','_'));st.dataset.status=s.status;}
- const model=$('model');if(model)model.textContent=s.model? s.model+' · '+s.provider:(config.engine==='piper'?t('piper'):t('system'));
- const progress=$('progress');if(progress){progress.max=Math.max(0,s.total-1);if(document.activeElement!==progress)progress.value=s.index||0;progress.disabled=!s.total;}
- const pos=$('position');if(pos)pos.textContent=s.total?(s.index+1)+' / '+s.total+' · '+t('estimate')+' '+time(s.estimate):'—';
- const audio=$('audio');if(audio){audio.max=s.duration||0;if(document.activeElement!==audio)audio.value=s.elapsed||0;audio.disabled=!s.duration;}
- const elapsed=$('elapsed');if(elapsed)elapsed.textContent=time(s.elapsed)+' / '+time(s.duration);
- if($('toggle'))$('toggle').textContent=s.status==='playing'?'Ⅱ':'▶';if($('export'))$('export').disabled=config.engine==='system'||!s.sessionId||['stopped','idle','error'].includes(s.status);
- if(s.error)status(s.error,true);
+
+export async function init() {
+  const stored = await chrome.storage.local.get('config');
+  config = settings(stored.config);
+  localize();
+  await reloadModels();
+  return config;
 }
-export function bindControls(){
- const actions={toggle:['TOGGLE',{}],stop:['STOP',{}],prev:['STEP',{dir:-1}],next:['STEP',{dir:1}],prevP:['PARAGRAPH',{dir:-1}],nextP:['PARAGRAPH',{dir:1}],show:['SHOW',{}],export:['OPEN_EXPORT',{}]};
- for(const [id,[cmd,data]] of Object.entries(actions))if($(id))$(id).onclick=()=>act(async()=>displayState((await send(cmd,data)).state));
- if($('progress'))$('progress').onchange=()=>act(()=>send('SEEK',{index:+$('progress').value}));
- if($('audio'))$('audio').onchange=()=>act(()=>send('SEEK',{seconds:+$('audio').value}));
- if($('speed')){$('speed').value=config.speed;$('speedVal').textContent=config.speed.toFixed(1)+'×';$('speed').oninput=()=>$('speedVal').textContent=(+$('speed').value).toFixed(1)+'×';$('speed').onchange=()=>act(()=>save({speed:+$('speed').value}));}
- if($('volume')){$('volume').value=config.volume;$('volumeVal').textContent=Math.round(config.volume*100)+'%';$('volume').oninput=()=>$('volumeVal').textContent=Math.round(+$('volume').value*100)+'%';$('volume').onchange=()=>act(()=>save({volume:+$('volume').value,mute:false}));}
- if($('mute')){$('mute').setAttribute('aria-pressed',String(config.mute));$('mute').onclick=()=>act(async()=>{$('mute').setAttribute('aria-pressed',String((await save({mute:!config.mute})).mute));});}
- chrome.runtime.onMessage.addListener(m=>{if(m?.to==='ui'&&m.v===1&&m.cmd==='EVENT')displayState(m.data.state);});
- act(async()=>displayState((await send('STATE')).state));
+
+export async function save(patch) {
+  config = settings({ ...config, ...patch });
+  await send('CONFIG', { config });
+  localize();
+  return config;
 }
-export async function readDocument(file){
- if(!file)throw Error(t('fileError'));const ext=file.name.split('.').at(-1).toLowerCase();let text='';
- if(ext==='pdf'){
-  const pdf=await import('./pdf/pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf/pdf.worker.min.mjs',import.meta.url).href;
-  const task=pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,useSystemFonts:false,cMapUrl:new URL('./pdf/cmaps/',import.meta.url).href,cMapPacked:true,standardFontDataUrl:new URL('./pdf/standard_fonts/',import.meta.url).href,wasmUrl:new URL('./pdf/wasm/',import.meta.url).href,enableXfa:false});
-  const d=await task.promise;try{for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),c=await p.getTextContent();text+=c.items.map(x=>x.str!==undefined?x.str+(x.hasEOL?'\n':' '):'').join('')+'\n\n';p.cleanup();}}finally{await task.destroy();}
- }else if(['html','htm'].includes(ext)){
-  const template=document.createElement('template');template.innerHTML=await file.text();template.content.querySelectorAll('script,style,nav,aside,footer,noscript,iframe,object,[hidden]').forEach(el=>el.remove());template.content.querySelectorAll('p,h1,h2,h3,h4,li,br,div,td').forEach(el=>el.append('\n'));text=template.content.textContent;
- }else if(['txt','md','markdown'].includes(ext))text=await file.text();else throw Error('Unsupported file format: '+ext);
- if(!text?.trim())throw Error(t('fileError'));return text.trim();
+
+/* ============================================================
+   Messaging and error surface
+   ============================================================ */
+
+export async function send(cmd, data = {}) {
+  const response = await chrome.runtime.sendMessage(
+    message('bg', cmd, data),
+  );
+  if (!response?.ok) {
+    throw Error(readError(response?.error, document.documentElement.lang));
+  }
+  return response;
 }
-export {defaults};
+
+/**
+ * Notices live in two places: the page-level #notice and,
+ * on the models tab, #modelNotice next to the list. Show
+ * the message in whichever is currently visible.
+ */
+export function status(text, error = false) {
+  const modelsTabOpen = $('models') && !$('models').hidden;
+  const target =
+    modelsTabOpen && $('modelNotice') ? $('modelNotice') : $('notice');
+
+  for (const el of [$('notice'), $('modelNotice')]) {
+    if (!el) continue;
+    const active = el === target && Boolean(text);
+    el.textContent = active ? text : '';
+    el.classList.toggle('error', active && error);
+    el.hidden = !active;
+  }
+}
+
+/** Runs an async action, surfacing failures in the notice. */
+export async function act(fn) {
+  try {
+    status('');
+    return await fn();
+  } catch (e) {
+    status(e?.message || String(e), true);
+  }
+}
+
+/* ============================================================
+   Localization
+   ============================================================ */
+
+function interfaceLanguage() {
+  if (config.ui !== 'auto') {
+    return translations[config.ui] ? config.ui : 'en';
+  }
+  const browser = navigator.language.toLowerCase();
+  if (browser.startsWith('uk')) return 'uk';
+  if (browser.startsWith('ru')) return 'ru';
+  return 'en';
+}
+
+export function localize() {
+  const lang = interfaceLanguage();
+  dict = translations[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = config.theme;
+
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    el.textContent = t(el.dataset.i18n);
+  }
+  for (const el of document.querySelectorAll('[data-title]')) {
+    const label = t(el.dataset.title);
+    el.title = label;
+    el.setAttribute('aria-label', label);
+  }
+  for (const el of document.querySelectorAll('[data-placeholder]')) {
+    el.placeholder = t(el.dataset.placeholder);
+  }
+}
+
+/* ============================================================
+   Select helpers
+   ============================================================ */
+
+export function opt(select, value, label) {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = label;
+  select.append(option);
+  return option;
+}
+
+export function fillLang(el, auto = true) {
+  el.replaceChildren();
+  if (auto) opt(el, 'auto', t('auto'));
+  for (const [lang, name] of Object.entries(languages)) {
+    opt(el, lang, name);
+  }
+}
+
+export function fillVoices(el, lang) {
+  el.replaceChildren();
+  const effectiveLang = lang === 'auto' ? config.fallback : lang;
+
+  for (const model of models) {
+    if (!model.installed) continue;
+    if (lang !== 'auto' && model.lang !== lang) continue;
+
+    for (const [name, speaker] of Object.entries(model.speakers)) {
+      const gender = model.genders?.[name];
+      const label = [
+        lang === 'auto' ? languages[model.lang] : null,
+        name,
+        gender ? t(gender) : null,
+        `${model.engine} ${model.quality}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      const option = opt(
+        el,
+        JSON.stringify([model.lang, model.id, speaker]),
+        label,
+      );
+      option.selected =
+        model.lang === effectiveLang &&
+        config.voices[model.lang] === model.id &&
+        config.speakers[model.lang] === speaker;
+    }
+  }
+}
+
+export async function chooseVoice(value) {
+  const [lang, id, speaker] = JSON.parse(value);
+  await save({
+    voices: { ...config.voices, [lang]: id },
+    speakers: { ...config.speakers, [lang]: speaker },
+    // Picking a voice while language is automatic also pins
+    // the fallback used for ambiguous text.
+    ...(config.lang === 'auto' ? { fallback: lang } : {}),
+  });
+}
+
+/* ============================================================
+   Small utilities
+   ============================================================ */
+
+export function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function time(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  const minutes = Math.floor(seconds / 60);
+  const rest = String(Math.floor(seconds % 60)).padStart(2, '0');
+  return `${minutes}:${rest}`;
+}
+
+/* ============================================================
+   Playback state rendering
+   ============================================================ */
+
+export function displayState(state) {
+  if (!state) return;
+
+  const statusEl = $('status');
+  if (statusEl) {
+    statusEl.textContent = t(state.status.replaceAll('-', '_'));
+    statusEl.dataset.status = state.status;
+  }
+
+  const modelEl = $('model');
+  if (modelEl) {
+    modelEl.textContent = state.model
+      ? `${state.model} · ${state.provider}`
+      : t(config.engine === 'piper' ? 'piper' : 'system');
+  }
+
+  const progress = $('progress');
+  if (progress) {
+    progress.max = Math.max(0, state.total - 1);
+    if (document.activeElement !== progress) {
+      progress.value = state.index || 0;
+    }
+    progress.disabled = !state.total;
+  }
+
+  const position = $('position');
+  if (position) {
+    position.textContent = state.total
+      ? `${state.index + 1} / ${state.total} · ${t('estimate')} ${time(state.estimate)}`
+      : '—';
+  }
+
+  const audio = $('audio');
+  if (audio) {
+    audio.max = state.duration || 0;
+    if (document.activeElement !== audio) {
+      audio.value = state.elapsed || 0;
+    }
+    audio.disabled = !state.duration;
+  }
+
+  const elapsed = $('elapsed');
+  if (elapsed) {
+    elapsed.textContent = `${time(state.elapsed)} / ${time(state.duration)}`;
+  }
+
+  const toggle = $('toggle');
+  if (toggle) {
+    toggle.textContent = state.status === 'playing' ? 'Ⅱ' : '▶️';
+  }
+
+  const exportButton = $('export');
+  if (exportButton) {
+    exportButton.disabled =
+      config.engine === 'system' ||
+      !state.sessionId ||
+      ['stopped', 'idle', 'error'].includes(state.status);
+  }
+
+  if (state.error) status(state.error, true);
+}
+
+/* ============================================================
+   Shared transport controls (popup and floating player)
+   ============================================================ */
+
+const TRANSPORT = {
+  toggle: ['TOGGLE', {}],
+  stop: ['STOP', {}],
+  prev: ['STEP', { dir: -1 }],
+  next: ['STEP', { dir: 1 }],
+  prevP: ['PARAGRAPH', { dir: -1 }],
+  nextP: ['PARAGRAPH', { dir: 1 }],
+  show: ['SHOW', {}],
+  export: ['OPEN_EXPORT', {}],
+};
+
+function bindRange(id, format, onSave) {
+  const input = $(id);
+  const output = $(id + 'Val');
+  if (!input) return;
+
+  input.value = config[id];
+  const update = () => {
+    if (output) output.textContent = format(+input.value);
+  };
+  update();
+  input.oninput = update;
+  input.onchange = () => act(() => onSave(+input.value));
+}
+
+export function bindControls() {
+  for (const [id, [cmd, data]] of Object.entries(TRANSPORT)) {
+    const el = $(id);
+    if (!el) continue;
+    el.onclick = () =>
+      act(async () => displayState((await send(cmd, data)).state));
+  }
+
+  if ($('progress')) {
+    $('progress').onchange = () =>
+      act(() => send('SEEK', { index: +$('progress').value }));
+  }
+  if ($('audio')) {
+    $('audio').onchange = () =>
+      act(() => send('SEEK', { seconds: +$('audio').value }));
+  }
+
+  bindRange('speed', v => `${v.toFixed(1)}×`, speed => save({ speed }));
+  bindRange(
+    'volume',
+    v => `${Math.round(v * 100)}%`,
+    volume => save({ volume, mute: false }),
+  );
+
+  const mute = $('mute');
+  if (mute) {
+    mute.setAttribute('aria-pressed', String(config.mute));
+    mute.onclick = () =>
+      act(async () => {
+        const saved = await save({ mute: !config.mute });
+        mute.setAttribute('aria-pressed', String(saved.mute));
+      });
+  }
+
+  chrome.runtime.onMessage.addListener(msg => {
+    if (msg?.to === 'ui' && msg.v === 1 && msg.cmd === 'EVENT') {
+      displayState(msg.data.state);
+    }
+  });
+
+  act(async () => displayState((await send('STATE')).state));
+}
+
+/* ============================================================
+   Document import
+   ============================================================ */
+
+async function readPdf(file) {
+  const pdf = await import('./pdf/pdf.min.mjs');
+  const asset = path => new URL(path, import.meta.url).href;
+
+  pdf.GlobalWorkerOptions.workerSrc = asset('./pdf/pdf.worker.min.mjs');
+
+  const task = pdf.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    useSystemFonts: false,
+    cMapUrl: asset('./pdf/cmaps/'),
+    cMapPacked: true,
+    standardFontDataUrl: asset('./pdf/standard_fonts/'),
+    wasmUrl: asset('./pdf/wasm/'),
+    enableXfa: false,
+  });
+
+  const doc = await task.promise;
+  try {
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(
+        content.items
+          .map(item =>
+            item.str !== undefined
+              ? item.str + (item.hasEOL ? '\n' : ' ')
+              : '',
+          )
+          .join(''),
+      );
+      page.cleanup();
+    }
+    return pages.join('\n\n');
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function readHtml(file) {
+  // A <template> parses markup without loading resources or
+  // running scripts, so untrusted files stay inert.
+  const template = document.createElement('template');
+  template.innerHTML = await file.text();
+
+  const root = template.content;
+  root
+    .querySelectorAll(
+      'script, style, nav, aside, footer, noscript, iframe, object, [hidden]',
+    )
+    .forEach(el => el.remove());
+  root
+    .querySelectorAll('p, h1, h2, h3, h4, li, br, div, td')
+    .forEach(el => el.append('\n'));
+
+  return root.textContent;
+}
+
+export async function readDocument(file) {
+  if (!file) throw Error(t('fileError'));
+
+  const ext = file.name.split('.').at(-1).toLowerCase();
+  let text;
+
+  if (ext === 'pdf') text = await readPdf(file);
+  else if (ext === 'html' || ext === 'htm') text = await readHtml(file);
+  else if (['txt', 'md', 'markdown'].includes(ext)) text = await file.text();
+  else throw Error(`Unsupported file format: ${ext}`);
+
+  if (!text?.trim()) throw Error(t('fileError'));
+  return text.trim();
+}
