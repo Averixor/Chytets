@@ -22,3 +22,10 @@
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local coding assistants and downloaded guidance
+/.agents/
+/.codex/
+/.mwgrc
+/AGENTS.md
+/skills-lock.json
