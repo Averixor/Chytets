@@ -93,6 +93,23 @@
     {
       "filename": "src/kokoro.js",
       "ignoreWords": ["aɑoeiuyʌəɪɐɛɨ", "aɑoʌə", "nˈaɪn"]
+    },
+    {
+      "filename": "src/html-text.js",
+      "ignoreWords": [
+        "apos", "iexcl", "curren", "brvbar", "ordf", "laquo", "macr", "plusmn",
+        "middot", "cedil", "ordm", "raquo", "iquest", "Agrave", "Aacute", "Acirc",
+        "Atilde", "Auml", "Aring", "Elig", "Ccedil", "Egrave", "Eacute", "Ecirc",
+        "Euml", "Igrave", "Iacute", "Icirc", "Iuml", "Ntilde", "Ograve", "Oacute",
+        "Ocirc", "Otilde", "Ouml", "Oslash", "Ugrave", "Uacute", "Ucirc", "Uuml",
+        "Yacute", "szlig", "agrave", "aacute", "acirc", "atilde", "auml", "aring",
+        "aelig", "ccedil", "egrave", "eacute", "ecirc", "euml", "igrave", "iacute",
+        "icirc", "iuml", "ntilde", "ograve", "oacute", "ocirc", "otilde", "ouml",
+        "oslash", "ugrave", "uacute", "ucirc", "uuml", "yacute", "yuml", "oelig",
+        "Scaron", "scaron", "Yuml", "fnof", "ensp", "emsp", "thinsp", "zwnj",
+        "ndash", "lsquo", "rsquo", "sbquo", "ldquo", "rdquo", "bdquo", "hellip",
+        "permil", "lsaquo", "rsaquo"
+      ]
     }
   ]
 }

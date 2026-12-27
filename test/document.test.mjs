@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 import * as pdf from '../dist/pdf/pdf.min.mjs';
+import { htmlLeafTexts, htmlToPlainText } from '../src/html-text.js';
 
 pdf.GlobalWorkerOptions.workerSrc = new URL(
   '../dist/pdf/pdf.worker.min.mjs',
@@ -70,4 +71,34 @@ test('local PDF.js reads a real PDF text layer', async () => {
   } finally {
     await task.destroy();
   }
+});
+
+test('HTML import keeps article text and drops scripts, nav and hidden nodes', () => {
+  const text = htmlToPlainText(`<!DOCTYPE html>
+    <html>
+      <head><title>Ignore title</title><script>window.pwned = true</script></head>
+      <body>
+        <nav>Skip this menu</nav>
+        <p hidden>Hidden paragraph</p>
+        <p>Hello Chytets</p>
+        <p>Fish &amp; chips</p>
+        <script>window.pwned = true</script>
+      </body>
+    </html>`);
+
+  assert.match(text, /Hello Chytets/);
+  assert.match(text, /Fish & chips/);
+  assert.doesNotMatch(text, /Skip this menu/);
+  assert.doesNotMatch(text, /Hidden paragraph/);
+  assert.doesNotMatch(text, /Ignore title/);
+  assert.doesNotMatch(text, /pwned/);
+});
+
+test('Readability HTML maps to leaf block texts without a live parser', () => {
+  const blocks = htmlLeafTexts(
+    '<div><h1>Title</h1><p>First paragraph.</p><ul><li>Item one</li></ul></div>',
+    'h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,td,th,dd,dt,figcaption',
+  );
+
+  assert.deepEqual(blocks, ['Title', 'First paragraph.', 'Item one']);
 });

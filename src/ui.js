@@ -1,6 +1,7 @@
 import { readError } from './read-errors.js';
 import { message, settings, defaults } from './core.js';
 import { installedCatalog } from './models.js';
+import { htmlToPlainText } from './html-text.js';
 
 export { defaults };
 
@@ -694,20 +695,7 @@ async function readPdf(file) {
 }
 
 async function readHtml(file) {
-  // Parse into an inert document: scripts stay non-executable and the
-  // markup never reaches a live innerHTML sink.
-  const parsed = new DOMParser().parseFromString(await file.text(), 'text/html');
-  const root = parsed.body ?? parsed.documentElement;
-  root
-    .querySelectorAll(
-      'script, style, nav, aside, footer, noscript, iframe, object, [hidden]',
-    )
-    .forEach(el => el.remove());
-  root
-    .querySelectorAll('p, h1, h2, h3, h4, li, br, div, td')
-    .forEach(el => el.append('\n'));
-
-  return root.textContent;
+  return htmlToPlainText(await file.text());
 }
 
 export async function readDocument(file) {

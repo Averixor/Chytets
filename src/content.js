@@ -1,6 +1,7 @@
 import { message, segmentText, settings } from './core.js';
 import { createContextGuard } from './context.js';
 import { hiddenSelector, blockSelector, collectBlocks, latestAnswer } from './extraction.js';
+import { htmlLeafTexts } from './html-text.js';
 
 if (!globalThis.__chytets) {
   globalThis.__chytets = true;
@@ -86,10 +87,8 @@ if (!globalThis.__chytets) {
   function readabilityBlocks() {
     const article = new Readability(document.cloneNode(true), { keepClasses: false }).parse();
     if (!(article?.textContent?.length > 200)) return null;
-    const parsed = new DOMParser().parseFromString(article.content, 'text/html');
-    const wanted = [...parsed.body.querySelectorAll(blockSelector)]
-      .filter(e => !e.querySelector(blockSelector))
-      .map(e => normalize(e.textContent))
+    const wanted = htmlLeafTexts(article.content, blockSelector)
+      .map(normalize)
       .filter(Boolean);
     const all = collect(document.body);
     const mapped = [];
