@@ -69,9 +69,7 @@ export function validateConfig(c) {
 
 // ============================================================
 // 2. Фонемайзер: eSpeak-ng (WASM) -> IPA.
-//    Отдельный инстанс на каждую лексическую фразу - дорого,
-//    но иначе eSpeak теряет пунктуацию и интонацию пауз.
-// ============================================================
+//// ============================================================
 const PUNCT = /([,.;:!?]+)/;
 const ONLY_PUNCT = /^[,.;:!?]+$/;
 const HAS_ALNUM = /[\p{L}\p{N}]/u;
@@ -80,12 +78,10 @@ export async function phonemize(create, text, voice, opts = {}) {
   if (typeof create !== 'function')
     fail('ESPEAK', 'factory is not available');
 
-  let out = '';
-  for (const part of text.split(PUNCT)) {
-    if (ONLY_PUNCT.test(part)) { out = out.trimEnd() + part + ' '; continue; }
-    if (!HAS_ALNUM.test(part)) continue;
+  const parts = text.split(PUNCT);
+  const phrases = parts.filter(part => HAS_ALNUM.test(part)).map(part => part.trim());
 
-    const phrase = part.trim();
+  async function readIPA(phrase) {
     let ipa;
     try {
       // '--' завершает парсинг опций CLI: ведущие дефисы в тексте
@@ -99,7 +95,25 @@ export async function phonemize(create, text, voice, opts = {}) {
       fail('ESPEAK', `failed on "${phrase.slice(0, 40)}": ${e?.message || e}`);
     }
     // eSpeak вставляет языковые переключатели вида (en) - вырезаем.
-    out += ipa.replace(/\([\w-]+\)/g, '').replace(/\s+/g, ' ').trim() + ' ';
+    return ipa.replace(/\([\w-]+\)/g, '').trim();
+  }
+
+  // Blank lines end eSpeak clauses. Retry separately if alignment is ambiguous.
+  let lines = [];
+  if (phrases.length > 1) {
+    const batch = await readIPA(phrases.join('\n\n'));
+    lines = batch.split('\n');
+    if (lines.length !== phrases.length || lines.some(line => !line.trim())) lines = [];
+  }
+  let out = '';
+  let index = 0;
+  for (const part of parts) {
+    if (ONLY_PUNCT.test(part)) out = out.trimEnd() + part + ' ';
+    else if (HAS_ALNUM.test(part)) {
+      const ipa = lines.length ? lines[index] : await readIPA(phrases[index]);
+      out += ipa.replace(/\s+/g, ' ').trim() + ' ';
+      index++;
+    }
   }
   return out.trim();
 }

@@ -5,10 +5,13 @@ import { synthKokoro, validateKokoroSession } from './kokoro.js';
 import { loadModel } from './models.js';
 
 /* ============================================================
-   Runtime setup: single-threaded WASM, no proxy worker.
+   Runtime setup: WASM, no proxy worker.
    ============================================================ */
 
-ort.env.wasm.numThreads = 1;
+const threads = globalThis.crossOriginIsolated && typeof SharedArrayBuffer === 'function'
+  ? Math.min(4, navigator.hardwareConcurrency || 1)
+  : 1;
+ort.env.wasm.numThreads = threads;
 ort.env.wasm.proxy = false;
 ort.env.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
 
@@ -120,6 +123,7 @@ async function synthesize(m) {
     ...result,
     ms,
     loadMs,
+    threads,
     rtf: audioSeconds > 0 ? ms / 1000 / audioSeconds : 0,
     provider: 'wasm',
   };

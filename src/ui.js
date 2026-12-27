@@ -19,11 +19,15 @@ const translations = {
     prevP: 'Previous paragraph', nextP: 'Next paragraph',
     speed: 'Speed', volume: 'Volume', mute: 'Mute',
     language: 'Language', voice: 'Voice', engine: 'Engine',
-    system: 'System voices', piper: 'Neural voices · offline',
+    piper: 'Offline', onlineEngine: 'Online', system: 'System',
+    autoEngineHint: 'Auto: offline first, then a local system voice',
+    noOnlineVoice: 'No online voices for this language',
+    noLocalVoice: 'No local system voices for this language',
     systemVoice: 'System voice', auto: 'Automatic',
     settings: 'Settings', models: 'Voices & models',
     show: 'Show player', export: 'Export WAV',
     ready: 'Ready', idle: 'Ready', loading_model: 'Loading model',
+    slowModel: 'Model slower than real time',
     generating: 'Generating', buffering: 'Buffering', playing: 'Playing',
     paused: 'Paused', stopped: 'Stopped', completed: 'Completed',
     error: 'Error', estimate: 'Estimated remaining',
@@ -82,7 +86,7 @@ const translations = {
     exportDone: 'WAV ready', modelDetails: 'Model details',
     modelWarning: 'Only install models from sources you trust. A test inference is required.',
     privacyPolicy: 'Privacy policy',
-    storage: 'Storage', storageUnit: 'MB', singleThread: '1 thread',
+    storage: 'Storage', storageUsed: 'used', storageQuota: 'browser quota', singleThread: '1 thread',
   },
   ru: {
     app: 'Читець', tag: 'Локальная нейросетевая озвучка',
@@ -94,11 +98,15 @@ const translations = {
     prevP: 'Предыдущий абзац', nextP: 'Следующий абзац',
     speed: 'Скорость', volume: 'Громкость', mute: 'Без звука',
     language: 'Язык', voice: 'Голос', engine: 'Движок',
-    system: 'Системные голоса', piper: 'Нейросеть · офлайн',
+    piper: 'Офлайн', onlineEngine: 'Онлайн', system: 'Системный',
+    autoEngineHint: 'Авто: сначала офлайн, затем локальный системный голос',
+    noOnlineVoice: 'Нет онлайн-голосов для этого языка',
+    noLocalVoice: 'Нет локальных системных голосов для этого языка',
     systemVoice: 'Системный голос', auto: 'Автоматически',
     settings: 'Настройки', models: 'Голоса и модели',
     show: 'Показать плеер', export: 'Экспорт WAV',
     ready: 'Готово', idle: 'Готово', loading_model: 'Загрузка модели',
+    slowModel: 'Модель медленнее реального времени',
     generating: 'Генерация', buffering: 'Буферизация', playing: 'Чтение',
     paused: 'Пауза', stopped: 'Остановлено', completed: 'Завершено',
     error: 'Ошибка', estimate: 'Осталось примерно',
@@ -158,7 +166,7 @@ const translations = {
     exportDone: 'WAV готов', modelDetails: 'О модели',
     modelWarning: 'Устанавливайте модели только из доверенных источников. Требуется тестовый синтез.',
     privacyPolicy: 'Политика приватности',
-    storage: 'Хранилище', storageUnit: 'МБ', singleThread: '1 поток',
+    storage: 'Хранилище', storageUsed: 'использовано', storageQuota: 'лимит браузера', singleThread: '1 поток',
   },
   uk: {
     app: 'Читець', tag: 'Локальне нейромережеве озвучення',
@@ -170,11 +178,15 @@ const translations = {
     prevP: 'Попередній абзац', nextP: 'Наступний абзац',
     speed: 'Швидкість', volume: 'Гучність', mute: 'Без звуку',
     language: 'Мова', voice: 'Голос', engine: 'Рушій',
-    system: 'Системні голоси', piper: 'Нейромережа · офлайн',
+    piper: 'Офлайн', onlineEngine: 'Онлайн', system: 'Системний',
+    autoEngineHint: 'Авто: спочатку офлайн, потім локальний системний голос',
+    noOnlineVoice: 'Немає онлайн-голосів для цієї мови',
+    noLocalVoice: 'Немає локальних системних голосів для цієї мови',
     systemVoice: 'Системний голос', auto: 'Автоматично',
     settings: 'Налаштування', models: 'Голоси й моделі',
     show: 'Показати плеєр', export: 'Експорт WAV',
     ready: 'Готово', idle: 'Готово', loading_model: 'Завантаження моделі',
+    slowModel: 'Модель повільніша за реальний час',
     generating: 'Генерація', buffering: 'Буферизація', playing: 'Читання',
     paused: 'Пауза', stopped: 'Зупинено', completed: 'Завершено',
     error: 'Помилка', estimate: 'Залишилося приблизно',
@@ -234,7 +246,7 @@ const translations = {
     exportDone: 'WAV готовий', modelDetails: 'Про модель',
     modelWarning: 'Встановлюйте моделі лише з надійних джерел. Потрібен тестовий синтез.',
     privacyPolicy: 'Політика приватності',
-    storage: 'Сховище', storageUnit: 'МБ', singleThread: '1 потік',
+    storage: 'Сховище', storageUsed: 'використано', storageQuota: 'ліміт браузера', singleThread: '1 потік',
   },
 };
 
@@ -376,6 +388,58 @@ export function fillLang(el, auto = true) {
   }
 }
 
+export async function selectEngine(engine) {
+  const patch = { engine };
+  if (engine === 'online' && !config.systemRemote) {
+    if (!confirm(t('remote') + '\n' + t('confirm'))) {
+      $('engine').value = config.engine;
+      return;
+    }
+    patch.systemRemote = true;
+  }
+  await save(patch);
+}
+
+// Both entry points must offer the same voices as the offscreen player.
+let voiceRequest = 0;
+export async function refreshEngine() {
+  const token = ++voiceRequest;
+  const { engine, lang, systemRemote, systemVoice } = config;
+  const online = engine === 'online';
+  const native = online || engine === 'system';
+  $('engine').value = engine;
+  $('autoEngineHint').hidden = engine !== 'auto';
+  $('voiceRow').hidden = native;
+  $('systemRow').hidden = !native;
+  if ($('systemRemote')) $('systemRemote').checked = systemRemote;
+  if (!native) {
+    fillVoices($('voice'), lang);
+    return;
+  }
+  const select = $('systemVoice');
+  select.replaceChildren();
+  select.disabled = true;
+  if (online && !systemRemote) {
+    opt(select, '', t('remote'));
+    return;
+  }
+  opt(select, '', t('auto'));
+  const response = await send('SYSTEM_VOICES');
+  if (token !== voiceRequest) return;
+  for (const voice of response.voices || []) {
+    if (voice.local !== (engine === 'system')) continue;
+    if (lang !== 'auto' && voice.lang.toLowerCase().split(/[-_]/)[0] !== lang) continue;
+    opt(select, voice.id, voice.name + ' · ' + voice.lang);
+  }
+  if (select.options.length === 1) {
+    select.options[0].textContent = t(online ? 'noOnlineVoice' : 'noLocalVoice');
+    return;
+  }
+  select.disabled = false;
+  select.value = online ? config.onlineVoice : systemVoice;
+  if (select.selectedIndex < 0) select.value = '';
+}
+
 export function fillVoices(el, lang) {
   el.replaceChildren();
   const effectiveLang = lang === 'auto' ? config.fallback : lang;
@@ -417,6 +481,8 @@ export async function chooseVoice(value) {
     // the fallback used for ambiguous text.
     ...(config.lang === 'auto' ? { fallback: lang } : {}),
   });
+  const fallback = $('fallback');
+  if (fallback) fallback.value = config.fallback;
 }
 
 /* ============================================================
@@ -448,15 +514,19 @@ export function displayState(state) {
 
   const statusEl = $('status');
   if (statusEl) {
-    statusEl.textContent = t(state.status.replaceAll('-', '_'));
-    statusEl.dataset.status = state.status;
+    // Wire statuses are kebab-case. Accept older camelCase snapshots as well.
+    const phase = state.status.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+    statusEl.textContent = t(phase.replaceAll('-', '_'));
+    if (state.metrics?.rtf > 1 && state.status !== 'error')
+      statusEl.textContent += ' · ⚠ ' + t('slowModel');
+    statusEl.dataset.status = phase;
   }
 
   const modelEl = $('model');
   if (modelEl) {
     modelEl.textContent = state.model
       ? `${state.model} · ${state.provider}`
-      : t(config.engine === 'piper' ? 'piper' : 'system');
+      : t(config.engine === 'online' ? 'onlineEngine' : config.engine);
   }
 
   const progress = $('progress');
@@ -491,13 +561,13 @@ export function displayState(state) {
 
   const toggle = $('toggle');
   if (toggle) {
-    toggle.textContent = state.status === 'playing' ? 'Ⅱ' : '▶️';
+    toggle.textContent = state.status === 'playing' ? '⏸' : '▶';
   }
 
   const exportButton = $('export');
   if (exportButton) {
     exportButton.disabled =
-      config.engine === 'system' ||
+      ['system', 'online'].includes(config.engine) ||
       !state.sessionId ||
       ['stopped', 'idle', 'error'].includes(state.status);
   }
@@ -534,6 +604,11 @@ function bindRange(id, format, onSave) {
   input.onchange = () => act(() => onSave(+input.value));
 }
 
+function onPlaybackEvent(msg) {
+  if (msg?.to === 'ui' && msg.v === 1 && msg.cmd === 'EVENT')
+    displayState(msg.data.state);
+}
+
 export function bindControls() {
   for (const [id, [cmd, data]] of Object.entries(TRANSPORT)) {
     const el = $(id);
@@ -568,11 +643,8 @@ export function bindControls() {
       });
   }
 
-  chrome.runtime.onMessage.addListener(msg => {
-    if (msg?.to === 'ui' && msg.v === 1 && msg.cmd === 'EVENT') {
-      displayState(msg.data.state);
-    }
-  });
+  const events = chrome.runtime.onMessage;
+  if (!events.hasListener(onPlaybackEvent)) events.addListener(onPlaybackEvent);
 
   act(async () => displayState((await send('STATE')).state));
 }

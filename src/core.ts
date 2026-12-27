@@ -20,8 +20,9 @@ export type Settings = {
   opacity: number;
   scroll: boolean;
   floating: boolean;
-  engine: 'piper' | 'system';
+  engine: 'piper' | 'online' | 'system' | 'auto';
   systemVoice: string;
+  onlineVoice: string;
   systemRemote: boolean;
   autoRead: boolean;
   shortcutsEnabled: boolean;
@@ -36,7 +37,7 @@ export const defaults: Settings = {
   theme: 'auto', ui: 'auto',
   highlight: 'sentence', color: '#f59e0b', opacity: .35,
   scroll: true, floating: true,
-  engine: 'piper', systemVoice: '', systemRemote: false,
+  engine: 'piper', systemVoice: '', onlineVoice: '', systemRemote: false,
   autoRead: false, shortcutsEnabled: false, playerOpacity: 1,
 };
 
@@ -82,8 +83,9 @@ export function settings(input: unknown): Settings {
     opacity: clamp(x.opacity, .05, .8, .35),
     scroll: x.scroll !== false,
     floating: x.floating !== false,
-    engine: choice(x.engine, ['piper', 'system'], 'piper'),
+    engine: choice(x.engine, ['piper', 'online', 'system', 'auto'], 'piper'),
     systemVoice: typeof x.systemVoice === 'string' ? x.systemVoice.slice(0, 500) : '',
+    onlineVoice: typeof x.onlineVoice === 'string' ? x.onlineVoice.slice(0, 500) : '',
     systemRemote: x.systemRemote === true,
     autoRead: AUTO_READ_POLICY,
     shortcutsEnabled: x.shortcutsEnabled === true,

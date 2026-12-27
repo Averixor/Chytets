@@ -1,6 +1,6 @@
 import {
   $, t, init, config, models, save, send, act, status,
-  fillLang, fillVoices, chooseVoice, reloadModels,
+  fillLang, refreshEngine, selectEngine, chooseVoice, reloadModels,
   examples, opt, download, defaults, languages,
 } from './ui.js';
 import {
@@ -441,26 +441,7 @@ async function fillGeneral() {
   fillLang($('ui'));
   $('ui').value = config.ui;
 
-  fillVoices($('voice'), config.lang);
-  $('engine').value = config.engine;
-
-  $('systemRow').hidden = config.engine !== 'system';
-  if (config.engine !== 'system') return;
-
-  const response = await send('SYSTEM_VOICES');
-  const select = $('systemVoice');
-  select.replaceChildren();
-  opt(select, '', t('auto'));
-
-  for (const voice of response?.voices || []) {
-    if (!voice.local && !config.systemRemote) continue;
-    opt(
-      select,
-      voice.id,
-      `${voice.name} · ${voice.local ? 'local' : 'online'}`,
-    );
-  }
-  select.value = config.systemVoice;
+  await refreshEngine();
 }
 
 /* ============================================================
@@ -471,15 +452,26 @@ async function renderStorage() {
   try {
     const { usage, quota } = await navigator.storage.estimate();
     const lang = document.documentElement.lang;
-    const format = (bytes, digits) =>
-      new Intl.NumberFormat(lang, {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-      }).format((bytes || 0) / 1e6);
+    const units = [
+      [1e12, 'terabyte'],
+      [1e9, 'gigabyte'],
+      [1e6, 'megabyte'],
+      [1e3, 'kilobyte'],
+    ];
+    const format = bytes => {
+      if (!Number.isFinite(bytes) || bytes < 0) return t('unavailable');
+      const [scale, unit] = units.find(([scale]) => bytes >= scale) ?? [1, 'byte'];
+      return new Intl.NumberFormat(lang, {
+        style: 'unit',
+        unit,
+        unitDisplay: 'short',
+        maximumFractionDigits: 2,
+      }).format(bytes / scale);
+    };
 
     $('storage').textContent =
-      `${t('storage')}: ${format(usage, 2)} ${t('storageUnit')} / ` +
-      `${format(quota, 0)} ${t('storageUnit')}`;
+      `${t('storage')}: ${t('storageUsed')} ${format(usage)} · ` +
+      `${t('storageQuota')} ${format(quota)}`;
   } catch {
     $('storage').textContent = `${t('storage')}: ${t('unavailable')}`;
   }
@@ -493,7 +485,7 @@ async function downloadDiagnostics() {
   // versions, counters and the error code prefix.
   const safe = {
     version: chrome.runtime.getManifest().version,
-    runtime: { ort: '1.31.1', espeak: '1.0.2', provider: 'wasm', threads: 1 },
+    runtime: { ort: '1.31.1', espeak: '1.0.2', provider: 'wasm', threads: state?.metrics?.threads ?? null },
     state: {
       status: state.status,
       engine: state.engine,
@@ -589,7 +581,9 @@ function showTab(id) {
   if (!TABS.includes(id)) id = 'general';
   if (id !== 'models') sampleAudio?.pause();
 
+  const notice = [$('modelNotice'), $('notice')].find(el => el && !el.hidden);
   for (const tab of TABS) $(tab).hidden = tab !== id;
+  if (notice) status(notice.textContent, notice.classList.contains('error'));
   for (const b of document.querySelectorAll('[data-tab]')) {
     const active = b.dataset.tab === id;
     b.classList.toggle('active', active);
@@ -617,7 +611,11 @@ function bindSelects() {
     $(id).value = config[id];
     $(id).onchange = () =>
       act(async () => {
-        await save({ [id]: $(id).value });
+        if (id === 'engine') await selectEngine($(id).value);
+        else {
+          const key = id === 'systemVoice' && config.engine === 'online' ? 'onlineVoice' : id;
+          await save({ [key]: $(id).value });
+        }
         await fillGeneral();
         renderModels();
       });
@@ -641,7 +639,10 @@ function bindCheckboxes() {
           $(id).checked = false;
           return;
         }
-        await save({ [id]: $(id).checked });
+        const patch = { [id]: $(id).checked };
+        if (id === 'systemRemote' && !patch[id] && config.engine === 'online')
+          patch.engine = 'piper';
+        await save(patch);
         if (id === 'systemRemote') await fillGeneral();
       });
   }

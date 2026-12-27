@@ -4,6 +4,10 @@
     "status": "PASS"
   },
   {
+    "name": "popup theme follows the system and respects explicit overrides",
+    "status": "PASS"
+  },
+  {
     "name": "new local PCM plays after network blocked",
     "status": "PASS"
   },
@@ -29,6 +33,18 @@
   },
   {
     "name": "models catalogue",
+    "status": "PASS"
+  },
+  {
+    "name": "one visible notice across tab changes, replacement and clearing",
+    "status": "PASS"
+  },
+  {
+    "name": "extension tab reads the editor and replays from the beginning",
+    "status": "PASS"
+  },
+  {
+    "name": "settings tab closes, reopens and replaces the floating player",
     "status": "PASS"
   },
   {

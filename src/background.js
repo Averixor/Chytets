@@ -46,9 +46,9 @@ const session = {
   },
 
   // Новая сессия: старый чекпоинт умирает до выдачи прав новой.
+  // Все операции сессии и CHECKPOINT уже сериализованы в enqueue().
   async begin(sessionId, tabId) {
     await chrome.storage.session.remove('manualSession');
-    await chain;
     await chrome.storage.session.remove('reading');
     await chrome.storage.session.set({ manualSession: { sessionId, tabId } });
   },
@@ -56,12 +56,10 @@ const session = {
   // Отзыв прав ПЕРВЫМ. Поздние сообщения не воскресят чтение.
   async revoke() {
     await chrome.storage.session.remove('manualSession');
-    await chain;
     await chrome.storage.session.remove('reading');
   },
 
   async checkpoint() {
-    await chain;
     const { reading, manualSession } =
       await chrome.storage.session.get(['reading', 'manualSession']);
     return reading?.state?.sessionId === manualSession?.sessionId ? reading : null;
@@ -145,9 +143,22 @@ const offscreen = {
 // ============================================================
 let lastRelayedTabId = null;
 
+async function isReaderPage(tabId) {
+  const contexts = await chrome.runtime.getContexts({ tabIds: [tabId], contextTypes: ['TAB'] });
+  return contexts.some(c => c.tabId === tabId &&
+    ['options.html', 'export.html', 'popup.html'].some(page =>
+      c.documentUrl?.split(/[?#]/)[0] === base + page));
+}
+
+async function sendToReader(tabId, payload) {
+  if (await isReaderPage(tabId))
+    return chrome.runtime.sendMessage({ ...payload, readerTab: tabId });
+  return chrome.tabs.sendMessage(tabId, payload);
+}
+
 function resetTab(tabId) {
   if (Number.isInteger(tabId))
-    void chrome.tabs.sendMessage(tabId, { v: 1, action: 'RESET' }).catch(() => {});
+    void sendToReader(tabId, { v: 1, action: 'RESET' }).catch(() => {});
 }
 
 function relay(state) {
@@ -155,7 +166,7 @@ function relay(state) {
     resetTab(lastRelayedTabId);
   lastRelayedTabId = state.tabId ?? null;
   if (state.tabId != null)
-    void chrome.tabs.sendMessage(state.tabId, { v: 1, action: 'STATE', state }).catch(() => {});
+    void sendToReader(state.tabId, { v: 1, action: 'STATE', state }).catch(() => {});
   void chrome.runtime.sendMessage(message('ui', 'EVENT', { state })).catch(() => {});
 }
 
@@ -189,10 +200,10 @@ const player = {
 
   async restore() {
     const cp = await session.checkpoint();
-    if (!cp?.text || isTerminal(cp.state)) return false;
+    if (!cp?.text || (isTerminal(cp.state) && cp.state.status !== 'completed')) return false;
     const r = await offscreen.send('START', {
       ...cp, sessionId: cp.state.sessionId,
-      tabId: cp.state.tabId, index: cp.state.index, restore: true,
+      tabId: cp.state.tabId, index: cp.state.status === 'completed' ? 0 : cp.state.index, restore: true,
     });
     if (!r?.ok) throw new Error(r?.error || 'Restore failed');
     return true;
@@ -208,7 +219,7 @@ const player = {
     await session.begin(sessionId, tabId);
     try {
       if (tabId !== null)
-        await chrome.tabs.sendMessage(tabId, { v: 1, action: 'BIND', sessionId, config }).catch(() => {});
+        await sendToReader(tabId, { v: 1, action: 'BIND', sessionId, config }).catch(() => {});
 
       const r = await offscreen.send('START', { text, config, tabId, index, sessionId });
       if (!r?.ok) throw new Error(r?.error || 'Cannot start');
@@ -228,7 +239,7 @@ const player = {
       const models = await installedCatalog();
       const current = await this.getState();
       if (current.state?.sessionId === sessionId && !isTerminal(current.state))
-        void chrome.tabs.sendMessage(tabId, {
+        void sendToReader(tabId, {
           v: 1, action: 'DISPLAY', state: current.state, config, models,
         }).catch(() => {});
     } catch (e) {
@@ -296,6 +307,7 @@ const player = {
 // ============================================================
 const reader = {
   async inject(tabId) {
+    if (await isReaderPage(tabId)) return;
     await chrome.scripting.executeScript({
       target: { tabId },
       files: ['readability/Readability.js', 'content.js'],
@@ -312,7 +324,7 @@ const reader = {
     let result;
     try {
       await this.inject(tabId);
-      result = await chrome.tabs.sendMessage(tabId, { v: 1, action: 'EXTRACT', mode, config });
+      result = await sendToReader(tabId, { v: 1, action: 'EXTRACT', mode, config });
     } catch (e) {
       if (selectionText && mode === 'selection') result = { text: selectionText };
       else throw new AppError('READ_PAGE_BLOCKED');
@@ -325,12 +337,12 @@ const reader = {
 
   async showPlayer() {
     const current = await player.getState();
-    if (!current.state?.sessionId || isTerminal(current.state))
+    if (!current.state?.sessionId || (isTerminal(current.state) && current.state.status !== 'completed'))
       throw new Error('Start reading first');
     const tab = await this.activeTab();
     if (!tab?.id) throw new AppError('READ_NO_TAB');
     await this.inject(tab.id);
-    await chrome.tabs.sendMessage(tab.id, {
+    await sendToReader(tab.id, {
       v: 1, action: 'DISPLAY', state: current.state,
       config: await appConfig(), models: await installedCatalog(), explicit: true,
     });
@@ -347,7 +359,18 @@ async function migrate() {
   const legacy = registered.filter(x => x.id === 'chytets-ai').map(x => x.id);
   if (legacy.length) await chrome.scripting.unregisterContentScripts({ ids: legacy });
 
-  const local = await chrome.storage.local.get(['config', 'manualOnlyMigration']);
+  const local = await chrome.storage.local.get(['config', 'manualOnlyMigration', 'ukMediumApplied']);
+  if (!local.ukMediumApplied) {
+    const config = settings(local.config);
+    if (config.voices.uk.endsWith('-high')) {
+      config.voices.uk = 'uk';
+      config.speakers.uk = 0;
+      local.config = config;
+      await chrome.storage.local.set({ config, ukMediumApplied: true });
+    } else {
+      await chrome.storage.local.set({ ukMediumApplied: true });
+    }
+  }
   if (local.manualOnlyMigration !== '1.0.1') {
     await chrome.storage.session.remove(['reading', 'manualSession']);
     await offscreen.close();

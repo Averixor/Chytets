@@ -10,6 +10,31 @@ let events = [];
 let calls = [];
 let workers = [];
 let lastAudio;
+const playback = new EventTarget();
+
+function waitForGenerated(count) {
+  return new Promise((resolve, reject) => {
+    function check() {
+      const event = events.at(-1);
+      assert.equal(event.cmd, 'EVENT');
+      const state = event.data.state;
+      if (state.metrics) assert.equal(state.metrics.index, state.index);
+      if (state.generated === count && state.status === 'playing') {
+        cleanup();
+        resolve(state);
+      }
+    }
+    function cleanup() {
+      clearTimeout(timer);
+      playback.removeEventListener('state', check);
+    }
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Timed out waiting for ' + count + ' cached segments'));
+    }, 3000);
+    playback.addEventListener('state', check);
+  });
+}
 
 // --- Фейкове аудіо ---
 class FakeAudio {
@@ -49,6 +74,7 @@ class FakeWorker {
 
   postMessage(m) {
     calls.push(m);
+    playback.dispatchEvent(new Event('synthesis'));
 
     setTimeout(() => {
       if (!this.closed) {
@@ -62,7 +88,7 @@ class FakeWorker {
             rate: 22050,
             ms: 7,
             loadMs: 2,
-            rtf: 0.007,
+            rtf: m.text.startsWith('Друге') ? 2 : 0.007,
             peak: 0.15,
             skipped: [],
           },
@@ -98,6 +124,7 @@ globalThis.chrome = {
     },
     sendMessage: async m => {
       events.push(m);
+      if (m.cmd === 'EVENT') playback.dispatchEvent(new Event('state'));
       return { ok: true };
     },
   },
@@ -183,6 +210,10 @@ test('completion and export retain temporary text, then clear on stop', async ()
   assert.equal((await command('STATE')).state.status, 'completed');
   assert.equal((await command('EXPORT')).text, 'Тест.');
 
+  const replay = await command('TOGGLE');
+  assert.equal(replay.state.index, 0);
+  assert.equal((await waitForGenerated(1)).status, 'playing');
+
   await command('STOP');
   assert.equal((await command('EXPORT')).text, '');
 });
@@ -197,8 +228,10 @@ test('seek keeps idle worker alive and terminates busy worker', async () => {
     config: { ...defaults, lang: 'uk' },
   });
 
-  // Wait until prefetch of the first 3 sentences finishes and worker becomes idle.
-  await wait(140);
+  const first = await waitForGenerated(3);
+  assert.equal(workers.length, 1);
+  assert.equal(first.metrics.index, 0);
+  assert.equal(first.metrics.rtf, 0.007);
 
   const idleWorker = workers.at(-1);
   assert.ok(idleWorker);
@@ -207,20 +240,24 @@ test('seek keeps idle worker alive and terminates busy worker', async () => {
   const countBeforeIdleSeek = workers.length;
 
   await command('STEP', { dir: 1 });
-  await wait(10);
+  const second = await waitForGenerated(4);
+  assert.equal(second.metrics.index, 1);
+  assert.equal(second.metrics.rtf, 2);
 
   assert.equal(idleWorker.closed, false);
   assert.equal(workers.length, countBeforeIdleSeek);
 
-  // Trigger seek while worker is actively synthesizing the next uncached sentence.
-  await wait(100);
+  // Seek during the first pending synthesis of a new session.
+  const started = new Promise(resolve => {
+    playback.addEventListener('synthesis', resolve, { once: true });
+  });
 
   await command('START', {
     text: 'Один. Два. Три. Чотири. Пять.',
     config: { ...defaults, lang: 'uk' },
   });
 
-  await wait(5);
+  await started;
 
   const busyWorker = workers.at(-1);
   assert.ok(busyWorker);
@@ -231,13 +268,75 @@ test('seek keeps idle worker alive and terminates busy worker', async () => {
   assert.equal(busyWorker.closed, true);
   assert.notEqual(workers.at(-1), busyWorker);
 
-  await wait(80);
-
-  const st = (await command('STATE')).state;
+  const st = await waitForGenerated(1);
 
   assert.equal(st.index, 4);
   assert.equal(st.status, 'playing');
 
   await command('STOP');
   assert.equal(workers.at(-1).closed, true);
+});
+
+test('voice engines isolate local speech, online consent and automatic fallback', async t => {
+  const ss = globalThis.speechSynthesis;
+  const spoken = [];
+  const local = { voiceURI: 'device', name: 'Device', localService: true, lang: 'uk-UA' };
+  const remote = { voiceURI: 'web', name: 'Web', localService: false, lang: 'uk-UA' };
+  const start = (engine, extra = {}) => command('START', {
+    text: 'Перевірка.',
+    config: { ...defaults, lang: 'uk', engine, ...extra },
+  });
+  t.after(async () => {
+    await command('STOP');
+    globalThis.speechSynthesis = ss;
+    delete globalThis.SpeechSynthesisUtterance;
+  });
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) { this.text = text; }
+  };
+  globalThis.speechSynthesis = {
+    ...ss,
+    getVoices: () => [remote, local],
+    speak(u) {
+      spoken.push(u.voice.voiceURI);
+      u.onstart();
+    },
+  };
+
+  await start('online');
+  assert.equal((await command('STATE')).state.status, 'error');
+  assert.deepEqual(spoken, []);
+  await start('system', { systemRemote: true, systemVoice: 'web' });
+  assert.deepEqual(spoken, ['device']);
+  await start('online', { systemRemote: true });
+  assert.deepEqual(spoken, ['device', 'web']);
+  globalThis.speechSynthesis.getVoices = () => [local];
+  await start('online', { systemRemote: true });
+  assert.equal((await command('STATE')).state.status, 'error');
+  assert.deepEqual(spoken, ['device', 'web']);
+
+  await start('auto');
+  await waitForGenerated(1);
+  assert.deepEqual(spoken, ['device', 'web']);
+  await command('STOP');
+
+  globalThis.speechSynthesis.getVoices = () => [remote, local];
+  const previous = globalThis.Worker;
+  t.after(() => { globalThis.Worker = previous; });
+  globalThis.Worker = class extends FakeWorker {
+    postMessage(m) {
+      this.onmessage({ data: { job: m.job, ok: false, error: 'MODEL_MISSING' } });
+    }
+  };
+  const fallback = new Promise(resolve => {
+    globalThis.speechSynthesis.speak = u => {
+      spoken.push(u.voice.voiceURI);
+      u.onstart();
+      resolve();
+    };
+  });
+  await start('auto', { systemRemote: true });
+  await fallback;
+  assert.deepEqual(spoken, ['device', 'web', 'device']);
+  assert.equal((await command('STATE')).state.status, 'playing');
 });

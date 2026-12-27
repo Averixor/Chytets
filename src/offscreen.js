@@ -46,7 +46,6 @@ const idleState = () => ({
   speaker: 0,
   generated: 0,
   error: null,
-  metrics: null,
   firstAudioMs: null,
 });
 
@@ -75,7 +74,10 @@ let activeIndex = -1; // segment currently loaded into <audio>
 let utterance = null; // current system-voice utterance
 
 const terminal = () => TERMINAL.has(state.status);
-const isSystem = () => config.engine === 'system';
+const fallbackModels = new Set();
+const isSystem = () => config.engine === 'system' || config.engine === 'online' ||
+  (config.engine === 'auto' && segments[state.index] &&
+    fallbackModels.has(target(config, languageFor(segments[state.index].text, config)).id));
 
 /* ============================================================
    Reporting to the background worker
@@ -94,6 +96,7 @@ function snapshot() {
   const playing = !isSystem() && activeIndex === state.index;
   return {
     ...state,
+    metrics: playing ? cache.get(state.index)?.metrics ?? null : null,
     elapsed:
       playing && Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
     duration:
@@ -151,7 +154,10 @@ function cancel({ clearCache = true, keepIdleWorker = false } = {}) {
   busy = false;
   jobIndex = -1;
   closeAudio();
-  if (clearCache) cache.clear();
+  if (clearCache) {
+    cache.clear();
+    fallbackModels.clear();
+  }
 }
 
 function finalize(status, error = null) {
@@ -237,6 +243,7 @@ async function playAudio(i, offset = 0) {
     audio.src = audioUrl;
     configureAudio();
     state.duration = entry.pcm.length / entry.rate;
+    state.provider = 'wasm';
     state.model = entry.id;
     state.speaker = entry.speaker;
   }
@@ -323,18 +330,19 @@ async function systemPlay() {
   }
   if (token !== epoch || paused || terminal()) return;
 
-  const allowed = voices.filter(
-    v =>
-      v.lang.toLowerCase().startsWith(lang) &&
-      (v.localService || config.systemRemote),
+  // Never leave voice selection to the browser: that may pick a remote default.
+  const online = config.engine === 'online';
+  const allowed = voices.filter(v =>
+    v.lang.toLowerCase().split(/[-_]/)[0] === lang &&
+    (online ? config.systemRemote && v.localService === false : v.localService === true),
   );
-  const chosen =
-    allowed.find(v => v.voiceURI === config.systemVoice) || allowed[0];
+  const preferred = online ? config.onlineVoice : config.systemVoice;
+  const chosen = allowed.find(v => v.voiceURI === preferred) || allowed[0];
 
   if (!chosen) {
     failure(
       new Error(
-        'SYSTEM_VOICE: no allowed voice for ' +
+        (online ? 'ONLINE_VOICE: no remote voice for ' : 'SYSTEM_VOICE: no local voice for ') +
           (SYSTEM_LANGS[lang] || lang),
       ),
     );
@@ -380,7 +388,8 @@ function pump() {
   if (terminal() || paused) return;
 
   if (isSystem()) {
-    if (!utterance) systemPlay();
+    const token = epoch;
+    if (!utterance) systemPlay().catch(e => failure(e, token));
     return;
   }
 
@@ -406,13 +415,15 @@ function pump() {
   }
   if (next < 0) return;
 
-  if (!client?.worker) client = new SynthClient();
+  const lang = languageFor(segments[next].text, config);
+  const { id, speaker } = target(config, lang);
+  // A failed prefetch must wait its turn before starting local speech.
+  if (fallbackModels.has(id)) return;
 
+  client ??= new SynthClient();
   busy = true;
   jobIndex = next;
   const token = epoch;
-  const lang = languageFor(segments[next].text, config);
-  const { id, speaker } = target(config, lang);
 
   client
     .synth(id, segments[next].text, speaker)
@@ -420,19 +431,28 @@ function pump() {
       if (token !== epoch) return;
       busy = false;
       jobIndex = -1;
-      cache.set(next, { ...result, id, speaker });
-      state.metrics = {
+      const metrics = {
+        index: next,
         ms: Math.round(result.ms),
         loadMs: Math.round(result.loadMs),
+        threads: result.threads,
         rtf: +result.rtf.toFixed(3),
         peak: result.peak,
         skipped: result.skipped,
       };
+      cache.set(next, { pcm: result.pcm, rate: result.rate, id, speaker, metrics });
       pruneCache();
       emit();
       pump();
     })
-    .catch(e => failure(e, token));
+    .catch(e => {
+      if (token !== epoch) return;
+      if (config.engine !== 'auto') return failure(e, token);
+      busy = false;
+      jobIndex = -1;
+      fallbackModels.add(id);
+      pump();
+    });
 }
 
 /* ============================================================
@@ -540,6 +560,7 @@ function changeConfig(next) {
     old.fallback !== config.fallback ||
     old.engine !== config.engine ||
     old.systemVoice !== config.systemVoice ||
+    old.onlineVoice !== config.onlineVoice ||
     old.systemRemote !== config.systemRemote ||
     JSON.stringify(old.voices) !== JSON.stringify(config.voices) ||
     JSON.stringify(old.speakers) !== JSON.stringify(config.speakers);
@@ -599,7 +620,12 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       case 'STOP': stop(); break;
       case 'PAUSE': pause(); break;
       case 'RESUME': resume(); break;
-      case 'TOGGLE': paused ? resume() : pause(); break;
+      case 'TOGGLE':
+        if (state.status === 'completed' && text)
+          begin({ text, config, sessionId: state.sessionId, tabId: state.tabId });
+        else if (paused) resume();
+        else pause();
+        break;
       case 'STEP': seek(state.index + dir); break;
       case 'PARAGRAPH': seekParagraph(dir); break;
       case 'SEEK':
@@ -619,16 +645,18 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         respond({ ok: true, text, config, state: snapshot() });
         return;
       case 'SYSTEM_VOICES':
-        availableVoices().then(voices =>
-          respond({
-            ok: true,
-            voices: voices.map(v => ({
-              id: v.voiceURI,
-              name: v.name,
-              lang: v.lang,
-              local: v.localService,
-            })),
-          }),
+        availableVoices().then(
+          voices =>
+            respond({
+              ok: true,
+              voices: voices.map(v => ({
+                id: v.voiceURI,
+                name: v.name,
+                lang: v.lang,
+                local: v.localService,
+              })),
+            }),
+          e => respond({ ok: false, error: e?.message || String(e) }),
         );
         return true; // async response
       case 'STATE':

@@ -206,7 +206,7 @@ test('catalog checksums and IndexedDB import/delete', async () => {
 });
 
 // --- Тест 11 ---
-test('resumable model data download with pinned URL and SHA-256', async () => {
+async function checkDownloadRetry(interruption, expectedRange) {
   const { downloadModel, clearPartialDownloads } = await import('../dist/models.js');
   await clearPartialDownloads();
 
@@ -259,7 +259,7 @@ test('resumable model data download with pinned URL and SHA-256', async () => {
               first = false;
               controller.enqueue(bytes.subarray(0, 3));
             } else {
-              controller.error(Error('interrupted'));
+              controller.error(interruption);
             }
           },
         })
@@ -268,6 +268,7 @@ test('resumable model data download with pinned URL and SHA-256', async () => {
 
     range = opts.headers.Range;
 
+    if (!range) return new Response(bytes);
     return new Response(bytes.subarray(3), {
       status: 206,
       headers: { 'Content-Range': 'bytes 3-5/6' },
@@ -275,14 +276,23 @@ test('resumable model data download with pinned URL and SHA-256', async () => {
   };
 
   try {
-    await assert.rejects(downloadModel(m));
+    await assert.rejects(downloadModel(m), error => error === interruption);
 
     const r = await downloadModel(m);
 
-    assert.equal(range, 'bytes=3-');
+    assert.equal(range, expectedRange);
     assert.deepEqual([...new Uint8Array(r.bytes)], [...bytes]);
   } finally {
     globalThis.fetch = old;
     await clearPartialDownloads();
   }
-});
+}
+
+test('resume a pinned model download after a network interruption', () =>
+  checkDownloadRetry(new TypeError('interrupted'), 'bytes=3-'));
+
+test('resume a pinned model download after cancellation', () =>
+  checkDownloadRetry(new DOMException('cancelled', 'AbortError'), 'bytes=3-'));
+
+test('discard partial model bytes on ordinary errors', () =>
+  checkDownloadRetry(new Error('invalid stream'), undefined));

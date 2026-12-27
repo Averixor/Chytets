@@ -1,55 +1,17 @@
 import {
   $, t, init, config, save, send, act, status,
-  fillLang, fillVoices, chooseVoice, bindControls,
-  readDocument, examples, opt,
+  fillLang, refreshEngine, selectEngine, chooseVoice, bindControls,
+  readDocument, examples,
 } from './ui.js';
 
 /* ============================================================
    Voice / engine controls
    ============================================================ */
 
-// Guards against a slow SYSTEM_VOICES reply overwriting a
-// newer refresh after the user flipped engine or language.
-let refreshToken = 0;
-
-async function fillSystemVoices(token) {
-  const response = await send('SYSTEM_VOICES');
-  if (token !== refreshToken) return;
-
-  const select = $('systemVoice');
-  select.replaceChildren();
-  opt(select, '', t('auto'));
-
-  for (const voice of response?.voices || []) {
-    const allowed = voice.local || config.systemRemote;
-    const matchesLang =
-      config.lang === 'auto' ||
-      voice.lang.toLowerCase().startsWith(config.lang);
-    if (!allowed || !matchesLang) continue;
-
-    opt(
-      select,
-      voice.id,
-      `${voice.name} · ${voice.local ? 'local' : 'online'}`,
-    );
-  }
-
-  select.value = config.systemVoice;
-}
-
 async function refresh() {
-  const token = ++refreshToken;
-  const system = config.engine === 'system';
-
   fillLang($('lang'));
   $('lang').value = config.lang;
-  $('engine').value = config.engine;
-  fillVoices($('voice'), config.lang);
-
-  $('voiceRow').hidden = system;
-  $('systemRow').hidden = !system;
-
-  if (system) await fillSystemVoices(token);
+  await refreshEngine();
 }
 
 /* ============================================================
@@ -98,15 +60,27 @@ function bindSelect(id, saveValue) {
 }
 
 function bindControlsLocal() {
-  bindSelect('engine', engine => save({ engine }));
+  bindSelect('engine', selectEngine);
   bindSelect('lang', lang => save({ lang }));
 
   $('voice').onchange = () => act(() => chooseVoice($('voice').value));
   $('systemVoice').onchange = () =>
-    act(() => save({ systemVoice: $('systemVoice').value }));
+    act(() => save({ [config.engine === 'online' ? 'onlineVoice' : 'systemVoice']: $('systemVoice').value }));
 
   for (const mode of READ_MODES) {
-    $(mode).onclick = () => act(() => send('READ', { mode }));
+    $(mode).onclick = () => act(async () => {
+      // A toolbar popup has no tab. When opened as a tab, read its editor.
+      const tab = await chrome.tabs.getCurrent();
+      if (tab?.active && mode !== 'answer') {
+        const input = $('text');
+        const text = mode === 'selection'
+          ? input.value.slice(input.selectionStart, input.selectionEnd)
+          : mode === 'from' ? input.value.slice(input.selectionStart) : input.value;
+        if (!text.trim()) throw Error(t('noText'));
+        return send('START', { text, config });
+      }
+      return send('READ', { mode });
+    });
   }
 
   $('read').onclick = () => act(readPastedText);

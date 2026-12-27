@@ -268,16 +268,16 @@ if (!globalThis.__chytets) {
   const playerHtml = l => `
     <section>
       <header><strong>${l[0]}</strong>
-        <button id="min" title="${l[7]}">−</button>
-        <button id="close" title="${l[8]}">×</button></header>
+        <button type="button" id="min" title="${l[7]}">−</button>
+        <button type="button" id="close" title="${l[8]}">×</button></header>
       <small id="status">…</small>
       <nav>
-        <button id="pp" title="${l[5]}">«</button>
-        <button id="prev" title="${l[3]}">‹</button>
-        <button id="toggle" class="primary" title="${l[1]}">▶️</button>
-        <button id="stop" title="${l[2]}">■</button>
-        <button id="next" title="${l[4]}">›</button>
-        <button id="np" title="${l[6]}">»</button>
+        <button type="button" id="pp" title="${l[5]}">«</button>
+        <button type="button" id="prev" title="${l[3]}">‹</button>
+        <button type="button" id="toggle" class="primary" title="${l[1]}">▶</button>
+        <button type="button" id="stop" title="${l[2]}">■</button>
+        <button type="button" id="next" title="${l[4]}">›</button>
+        <button type="button" id="np" title="${l[6]}">»</button>
       </nav>
       <div class="details">
         <input id="progress" aria-label="Sentence" type="range" min="0" max="0" value="0">
@@ -285,14 +285,14 @@ if (!globalThis.__chytets) {
         <input id="audio" type="range" min="0" max="0" value="0" step=".1" aria-label="Audio position">
         <label>${l[9]} <input id="speed" type="range" min=".5" max="3" step=".1"><span id="sv"></span></label>
         <label>${l[10]} <input id="volume" type="range" min="0" max="1" step=".05">
-          <button id="mute" title="Mute">♪</button></label>
+          <button type="button" id="mute" title="Mute">♪</button></label>
         <div class="choices">
           <select aria-label="Language" id="lang"></select>
           <select aria-label="Voice" id="voice"></select>
         </div>
         <footer>
-          <button id="settings">${l[11]}</button>
-          <button id="export">${l[12]}</button>
+          <button type="button" id="settings">${l[11]}</button>
+          <button type="button" id="export">${l[12]}</button>
         </footer>
       </div>
     </section>`;
@@ -305,11 +305,12 @@ if (!globalThis.__chytets) {
     #position = null;
     #onResize = () => this.#place();
 
-    constructor({ onCommand, onConfig, onClose, isPlaying }) {
+    constructor({ onCommand, onConfig, onClose, isPlaying, getConfig }) {
       this.onCommand = onCommand;
       this.onConfig = onConfig;
       this.onClose = onClose;
       this.isPlaying = isPlaying;
+      this.getConfig = getConfig;
     }
 
     get isOpen() { return !!this.#host?.isConnected && !this.#host.hidden; }
@@ -339,7 +340,7 @@ if (!globalThis.__chytets) {
       this.#restorePosition();
     }
 
-    hide() { if (this.#host) this.#host.hidden = true; }
+    hide() { this.dispose(); }
 
     dispose() {
       clearTimeout(this.#hideTimer);
@@ -349,17 +350,36 @@ if (!globalThis.__chytets) {
       this.#compact = false;
     }
 
+    applyAppearance(config) {
+      const section = this.#root?.querySelector('section');
+      if (!section) return;
+      section.style.opacity = String(config.playerOpacity);
+      section.classList.toggle('light',
+        config.theme === 'light' ||
+        (config.theme === 'auto' &&
+          matchMedia('(prefers-color-scheme: light)').matches));
+    }
+
     showError(text) {
       const el = this.$('status');
-      if (el) el.textContent = text;
+      if (!el) return;
+      el.textContent = text;
+      el.className = 'error';
     }
 
     render(s, config) {
       if (!this.isOpen) return;
       const $ = id => this.$(id);
+      const warning = {
+        en: 'Model slower than real time',
+        ru: 'Модель медленнее реального времени',
+        uk: 'Модель повільніша за реальний час',
+      };
       $('status').textContent = s.error || `${s.status} · ${s.model || s.provider || 'Piper'}`;
+      if (!s.error && s.metrics?.rtf > 1 && !TERMINAL.includes(s.status))
+        $('status').textContent += ' · ⚠ ' + warning[uiLang(this.getConfig())];
       $('status').className = s.error ? 'error' : '';
-      $('toggle').textContent = s.status === 'playing' ? 'Ⅱ' : '▶️';
+      $('toggle').textContent = s.status === 'playing' ? '⏸' : '▶';
       $('progress').max = Math.max(0, s.total - 1);
       if (this.#root.activeElement !== $('progress')) $('progress').value = s.index;
       $('pos').textContent = s.total
@@ -368,11 +388,16 @@ if (!globalThis.__chytets) {
       $('audio').max = s.duration || 0;
       if (this.#root.activeElement !== $('audio')) $('audio').value = s.elapsed || 0;
       $('audio').disabled = !s.duration;
-      $('speed').value = s.speed ?? config.speed;
-      $('sv').textContent = `${s.speed ?? config.speed}×`;
-      $('volume').value = s.volume ?? config.volume;
+      const speed = s.speed ?? config.speed;
+      if (this.#root.activeElement !== $('speed')) {
+        $('speed').value = speed;
+        $('sv').textContent = `${speed}×`;
+      }
+      if (this.#root.activeElement !== $('volume')) $('volume').value = s.volume ?? config.volume;
       $('mute').textContent = s.mute ? '×' : '♪';
-      $('export').disabled = s.engine === 'system' || !s.sessionId;
+      const nativeVoice = ['system', 'online'].includes(s.engine);
+      $('voice').hidden = nativeVoice;
+      $('export').disabled = nativeVoice || !s.sessionId;
     }
 
     // --- внутренности ---
@@ -391,15 +416,16 @@ if (!globalThis.__chytets) {
       $('lang').value = config.lang;
 
       const fillVoices = () => {
+        const cur = this.getConfig();
         const lang = $('lang').value;
         $('voice').replaceChildren();
         for (const m of modelList.filter(m =>
           m.installed && (lang === 'auto' || m.lang === lang)))
           for (const [name, id] of Object.entries(m.speakers)) {
             const o = addOption($('voice'), JSON.stringify([m.lang, m.id, id]), name);
-            if (m.lang === (lang === 'auto' ? config.fallback : lang) &&
-                config.voices[m.lang] === m.id &&
-                config.speakers[m.lang] === id)
+            if (m.lang === (lang === 'auto' ? cur.fallback : lang) &&
+                cur.voices[m.lang] === m.id &&
+                cur.speakers[m.lang] === id)
               o.selected = true;
           }
       };
@@ -414,20 +440,22 @@ if (!globalThis.__chytets) {
       $('progress').onchange = () => cmd('SEEK', { index: +$('progress').value });
       $('audio').onchange = () => cmd('SEEK', { seconds: +$('audio').value });
 
+      $('speed').oninput = () => { $('sv').textContent = `${$('speed').value}×`; };
       $('speed').onchange = () => this.onConfig({ speed: +$('speed').value });
       $('volume').onchange = () =>
         this.onConfig({ volume: +$('volume').value, mute: false });
-      $('mute').onclick = () => this.onConfig({ mute: !config.mute });
+      $('mute').onclick = () => this.onConfig({ mute: !this.getConfig().mute });
       $('lang').onchange = () => {
-        config = { ...config, lang: $('lang').value };
+        const lang = $('lang').value;
+        this.onConfig({ lang });
         fillVoices();
-        this.onConfig({ lang: config.lang });
       };
       $('voice').onchange = () => {
+        const cur = this.getConfig();
         const [lang, id, speaker] = JSON.parse($('voice').value);
         this.onConfig({
-          voices: { ...config.voices, [lang]: id },
-          speakers: { ...config.speakers, [lang]: speaker },
+          voices: { ...cur.voices, [lang]: id },
+          speakers: { ...cur.speakers, [lang]: speaker },
           fallback: lang,
         });
       };
@@ -496,6 +524,7 @@ if (!globalThis.__chytets) {
             api.storage.local.set({ playerPosition: this.#position })).catch(() => {});
         drag = null;
       };
+      header.onpointercancel = () => { drag = null; };
       window.addEventListener('resize', this.#onResize);
     }
   }
@@ -529,6 +558,7 @@ if (!globalThis.__chytets) {
     },
     onClose: () => { playerClosed = true; },
     isPlaying: () => state?.status === 'playing',
+    getConfig: () => config,
   });
 
   function reset() {
@@ -546,7 +576,7 @@ if (!globalThis.__chytets) {
     if (TERMINAL.includes(s.status)) highlighter.clear();
     else highlighter.show(s.index, config);
 
-    if (['stopped', 'completed', 'idle'].includes(s.status)) {
+    if (['stopped', 'idle'].includes(s.status)) {
       player.hide();
       playerClosed = true;
       return;
@@ -598,6 +628,7 @@ if (!globalThis.__chytets) {
   function onStorage(changes, area) {
     if (!guard.alive() || area !== 'local' || !changes.config) return;
     config = settings(changes.config.newValue);
+    player.applyAppearance(config);
     highlighter.clear();
     if (boundSession && state && !TERMINAL.includes(state.status))
       highlighter.show(state.index, config);
@@ -632,7 +663,17 @@ if (!globalThis.__chytets) {
 
   void guard.call(api => {
     api.storage.onChanged.addListener(onStorage);
-    api.runtime.onMessage.addListener(onMessage);
+    if (location.protocol === 'chrome-extension:') {
+      // Extension tabs receive runtime messages, not content-script messages.
+      void api.tabs.getCurrent().then(tab => {
+        if (!tab || !guard.alive()) return;
+        api.runtime.onMessage.addListener((m, sender, reply) => {
+          if (m?.readerTab === tab.id && !sender.tab) onMessage(m, sender, reply);
+        });
+      });
+    } else {
+      api.runtime.onMessage.addListener(onMessage);
+    }
     return api.storage.local.get('config');
   }).then(x => { if (guard.alive()) config = settings(x.config); }).catch(() => {});
 }

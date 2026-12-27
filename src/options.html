@@ -41,17 +41,20 @@
                 </label>
                 <label class="field">
                   <span data-i18n="engine"></span>
-                  <select id="engine">
+                  <select id="engine" aria-describedby="autoEngineHint">
                     <option value="piper" data-i18n="piper"></option>
+                    <option value="online" data-i18n="onlineEngine"></option>
                     <option value="system" data-i18n="system"></option>
+                    <option value="auto" data-i18n="auto"></option>
                   </select>
+                  <small id="autoEngineHint" data-i18n="autoEngineHint" hidden></small>
                 </label>
-                <label class="field">
+                <label class="field" id="voiceRow">
                   <span data-i18n="voice"></span>
                   <select id="voice"></select>
                 </label>
                 <label class="field" id="systemRow" hidden>
-                  <span data-i18n="systemVoice"></span>
+                  <span data-i18n="voice"></span>
                   <select id="systemVoice"></select>
                 </label>
                 <label class="field">
@@ -253,6 +256,7 @@
       </div>
     </dialog>
 
+    <script src="content.js"></script>
     <script type="module" src="options.js"></script>
   </body>
 </html>
