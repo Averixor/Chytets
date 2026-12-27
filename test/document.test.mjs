@@ -9,6 +9,17 @@ pdf.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).href;
 
+test('HTML document extraction excludes inert and hidden content', async () => {
+  const { readDocument } = await import('../dist/ui.js');
+  const file = new File(
+    ['<html><head><style>body { display: none }</style></head><body><h1>Hello</h1><script>alert(1)</script><div hidden>Secret</div><p>World</p></body></html>'],
+    'fixture.html',
+    { type: 'text/html' },
+  );
+
+  assert.equal(await readDocument(file), 'Hello\nWorld');
+});
+
 // --- Фікстура PDF ---
 function fixture() {
   const content = 'BT /F1 18 Tf 72 720 Td (Hello Chytets PDF) Tj ET';
