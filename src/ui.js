@@ -694,12 +694,10 @@ async function readPdf(file) {
 }
 
 async function readHtml(file) {
-  // A <template> parses markup without loading resources or
-  // running scripts, so untrusted files stay inert.
-  const template = document.createElement('template');
-  template.innerHTML = await file.text();
-
-  const root = template.content;
+  // Parse into an inert document: scripts stay non-executable and the
+  // markup never reaches a live innerHTML sink.
+  const parsed = new DOMParser().parseFromString(await file.text(), 'text/html');
+  const root = parsed.body ?? parsed.documentElement;
   root
     .querySelectorAll(
       'script, style, nav, aside, footer, noscript, iframe, object, [hidden]',

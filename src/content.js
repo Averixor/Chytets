@@ -86,9 +86,8 @@ if (!globalThis.__chytets) {
   function readabilityBlocks() {
     const article = new Readability(document.cloneNode(true), { keepClasses: false }).parse();
     if (!(article?.textContent?.length > 200)) return null;
-    const tpl = document.createElement('template');
-    tpl.innerHTML = article.content;
-    const wanted = [...tpl.content.querySelectorAll(blockSelector)]
+    const parsed = new DOMParser().parseFromString(article.content, 'text/html');
+    const wanted = [...parsed.body.querySelectorAll(blockSelector)]
       .filter(e => !e.querySelector(blockSelector))
       .map(e => normalize(e.textContent))
       .filter(Boolean);
