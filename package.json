@@ -63,5 +63,9 @@
     "linkedom": "0.18.15",
     "playwright": "1.66.1",
     "typescript": "7.1.2"
+  },
+  "overrides": {
+    "readdir-glob": "4.0.1",
+    "htmlparser2": "11.0.0"
   }
 }
