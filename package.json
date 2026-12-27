@@ -2,32 +2,55 @@
   "name": "chytets",
   "version": "1.1.3",
   "description": "Offline neural TTS Chrome extension, Piper / ONNX WASM",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "author": "",
+  "keywords": [
+    "tts",
+    "text-to-speech",
+    "piper",
+    "onnx",
+    "wasm",
+    "chrome-extension",
+    "offline",
+    "accessibility"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "src",
+    "manifest.json",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "node build.mjs",
     "build": "node build.mjs",
+    "clean": "node -e \"import('node:fs').then(fs=>{for(const d of ['dist','.cache','.tsbuildinfo'])fs.rmSync(d,{recursive:true,force:true})})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node test/lint.mjs",
     "lint:spelling": "cspell lint \"src/**/*.{js,ts,html,md,css}\" --no-progress",
-    "test": "node --test test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs test/voice-install.test.mjs",
+    "test": "node --test --test-reporter=spec test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs test/voice-install.test.mjs",
+    "test:ci": "node --test --test-reporter=spec --test-concurrency=4 test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs test/voice-install.test.mjs",
+    "test:watch": "node --test --watch test/unit.test.mjs test/session.test.mjs test/document.test.mjs test/manual-only.test.mjs test/voice-catalog.test.mjs test/extraction.test.mjs test/voice-install.test.mjs",
     "test:integration": "node test/integration.mjs",
     "test:e2e": "node --test test/answer-extraction.test.mjs && node test/e2e.mjs",
     "test:performance": "node test/performance.mjs",
-    "ci": "npm run typecheck && npm run lint && npm run build && npm test && npm run test:integration && npm run test:performance && npm run test:e2e",
+    "test:voices": "node test/voices.mjs",
+    "ci": "npm run typecheck && npm run lint && npm run lint:spelling && npm run build && npm run test:ci && npm run test:integration && npm run test:performance && npm run test:e2e",
     "package": "node package.mjs",
     "models:fetch": "node test/fetch-optional.mjs",
-    "verify:dist": "node test/verify-dist.mjs",
-    "test:voices": "node test/voices.mjs"
+    "verify:dist": "node test/verify-dist.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "GPL-3.0-or-later",
   "dependencies": {
     "@mozilla/readability": "0.6.0",
     "espeak-ng": "1.0.2",
     "onnxruntime-web": "1.31.1",
     "pdfjs-dist": "6.2.108"
   },
-  "type": "module",
   "devDependencies": {
     "@cspell/dict-ru_ru": "2.3.6",
     "@cspell/dict-uk-ua": "4.0.8",
