@@ -695,7 +695,34 @@ async function readPdf(file) {
 }
 
 async function readHtml(file) {
-  return htmlToPlainText(await file.text());
+  let html = await file.text();
+  html = html
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(
+      /<(script|style|nav|aside|footer|noscript|iframe|object)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,
+      ' ',
+    )
+    .replace(/<([a-z][\w:-]*)\b[^>]*\bhidden\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+
+  const text = html
+    .replace(/<br\s*\/?>|<\/(p|h1|h2|h3|h4|li|div|td)>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(?:#(\d+)|#x([\da-f]+)|amp|lt|gt|quot|nbsp);/gi,
+      (entity, dec, hex) => {
+        if (dec) return String.fromCodePoint(Number(dec));
+        if (hex) return String.fromCodePoint(parseInt(hex, 16));
+        if (/^&amp;/i.test(entity)) return '&';
+        if (/^&lt;/i.test(entity)) return '<';
+        if (/^&gt;/i.test(entity)) return '>';
+        if (/^&quot;/i.test(entity)) return '"';
+        return ' ';
+      })
+    .replace(/[^\S\r\n]+/g, ' ')
+    .replace(/\n[^\S\r\n]+/g, '\n')
+    .replace(/[^\S\r\n]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n');
+
+  return text;
 }
 
 export async function readDocument(file) {
