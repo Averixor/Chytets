@@ -1,6 +1,7 @@
 import { readError } from './read-errors.js';
 import { message, settings, defaults } from './core.js';
 import { installedCatalog } from './models.js';
+import { htmlToPlainText } from './html-text.js';
 
 export { defaults };
 
